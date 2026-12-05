@@ -100,6 +100,19 @@ private let parakeetV3Languages: [LanguageTag] = [
     "fi", "el", "hu", "ro", "bg", "hr", "sk", "sl", "lt", "lv", "et", "mt",
 ].map(LanguageTag.init)
 
+/// The locales Nemotron 3.5 ASR transcribes out of the box (transcription-ready +
+/// broad-coverage tiers; the 8 adaptation-ready locales are left out).
+private let nemotron35Languages: [LanguageTag] = [
+    "en", "es", "fr", "it", "pt", "nl", "de", "tr", "ru", "ar", "hi", "ja", "ko", "vi",
+    "uk", "pl", "sv", "cs", "nb", "da", "bg", "fi", "hr", "sk", "zh", "hu", "ro", "et",
+].map(LanguageTag.init)
+
+/// A confident subset of Qwen3-ASR's 52 languages and dialects.
+private let qwen3Languages: [LanguageTag] = [
+    "en", "zh", "de", "fr", "es", "it", "pt", "ru", "ja", "ko", "ar", "nl", "tr", "pl",
+    "id", "vi", "th", "hi",
+].map(LanguageTag.init)
+
 /// The catalog. Order = recommended default first (Nemotron: lowest-latency
 /// dictation).
 public enum ModelCatalog {
@@ -126,6 +139,24 @@ public enum ModelCatalog {
             maxAudioSeconds: nil,   // streaming: unbounded (caches across the utterance)
             summary: "Lowest-latency dictation — words appear while you speak.",
             download: .huggingFace(repo: "\(hfOrg)/voixful-nemotron-speech-streaming-en-0.6b", revision: "main")
+        ),
+        ModelSpec(
+            id: "nemotron-3.5-asr-streaming-0.6b",
+            displayName: "Nemotron 3.5 Multilingual",
+            backend: .nemotron,
+            upstreamRepo: "nvidia/nemotron-3.5-asr-streaming-0.6b",
+            assetName: "nemotron-3.5-asr-streaming-0.6b-palette4.aimodel",
+            parameters: "0.6 B",
+            approxSizeMB: 1210,   // measured .aimodel + transducer sidecars (feed-forward-only Palette4)
+            languages: nemotron35Languages,
+            streaming: true,
+            speed: .excellent,
+            accuracy: .fair,   // not on the leaderboard; weaker than the English Nemotron on English
+            weightsLicense: "OpenMDW-1.1",
+            werLeaderboard: nil,
+            maxAudioSeconds: nil,   // streaming: unbounded
+            summary: "Streaming dictation in 28 languages — words appear while you speak. Use the English Nemotron for English.",
+            download: .huggingFace(repo: "\(hfOrg)/voixful-nemotron-3.5-asr-streaming-0.6b", revision: "main")
         ),
         ModelSpec(
             id: "parakeet-tdt-0.6b-v2",
@@ -219,6 +250,60 @@ public enum ModelCatalog {
             maxAudioSeconds: 40,   // trained max 40 s; segment beyond that (HF model card)
             summary: "Best punctuation + casing. Prefer for files over live dictation.",
             download: .huggingFace(repo: "\(hfOrg)/voixful-canary-qwen-2.5b", revision: "main")
+        ),
+        ModelSpec(
+            id: "granite-speech-5.0-2b",
+            displayName: "Granite Speech 5.0",
+            backend: .granite5,
+            upstreamRepo: "ibm-granite/granite-speech-5.0-2b",
+            assetName: "granite-speech-5.0-2b-palette4.aimodel",
+            parameters: "2 B",
+            approxSizeMB: 2093,   // measured .aimodel on disk (Palette4 encoder + Palette6 LLM)
+            languages: ["en", "fr", "de", "es", "pt", "ja"].map(LanguageTag.init),
+            streaming: false,
+            speed: .fair,   // ~1.5 s per pass on a 5.5 s clip
+            accuracy: .excellent,
+            weightsLicense: "Apache-2.0",
+            werLeaderboard: 5.06,
+            maxAudioSeconds: 36,   // largest exported window; longer audio is segmented
+            summary: "Punctuated, capitalized text in six languages with automatic language detection.",
+            download: .huggingFace(repo: "\(hfOrg)/voixful-granite-speech-5.0-2b", revision: "main")
+        ),
+        ModelSpec(
+            id: "qwen3-asr-0.6b",
+            displayName: "Qwen3-ASR 0.6B",
+            backend: .qwen3,
+            upstreamRepo: "Qwen/Qwen3-ASR-0.6B",
+            assetName: "qwen3-asr-0.6b-palette4.aimodel",
+            parameters: "0.6 B",
+            approxSizeMB: 533,   // measured .aimodel on disk (Palette4 encoder + Palette6 decoder)
+            languages: qwen3Languages,
+            streaming: false,
+            speed: .fair,   // ~1.6 s per pass on a 5.5 s clip
+            accuracy: .good,   // no leaderboard WER for the 0.6B; rated one step below the 1.7B's bucket ceiling
+            weightsLicense: "Apache-2.0",
+            werLeaderboard: nil,
+            maxAudioSeconds: 30,   // fixed 30 s audio window; longer audio is segmented
+            summary: "Small multilingual model (Chinese, Japanese, Korean and more) at a modest footprint.",
+            download: .huggingFace(repo: "\(hfOrg)/voixful-qwen3-asr-0.6b", revision: "main")
+        ),
+        ModelSpec(
+            id: "qwen3-asr-1.7b",
+            displayName: "Qwen3-ASR 1.7B",
+            backend: .qwen3,
+            upstreamRepo: "Qwen/Qwen3-ASR-1.7B",
+            assetName: "qwen3-asr-1.7b-palette4.aimodel",
+            parameters: "1.7 B",
+            approxSizeMB: 1404,   // measured .aimodel on disk (Palette4 encoder + Palette6 decoder)
+            languages: qwen3Languages,
+            streaming: false,
+            speed: .fair,   // ~2.3 s per pass on a 5.5 s clip
+            accuracy: .good,
+            weightsLicense: "Apache-2.0",
+            werLeaderboard: 5.76,
+            maxAudioSeconds: 30,   // fixed 30 s audio window; longer audio is segmented
+            summary: "Most accurate multilingual model we ship; slower passes, better for longer dictation.",
+            download: .huggingFace(repo: "\(hfOrg)/voixful-qwen3-asr-1.7b", revision: "main")
         ),
         // Whisper — the four middle-to-best checkpoints by WER. English-only here:
         // the engine's WhisperEngine.supportedLocales is en-US, and non-English is

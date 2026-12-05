@@ -32,7 +32,7 @@ let package = Package(
         // The Voixful engine — the open-source speech package this app dogfoods.
         // Pinned to a release tag; for lock-step engine development, override
         // with the sibling checkout: `swift package edit Voixful --path ../voixful`.
-        .package(url: "https://github.com/AustinJiangH/voixful.git", from: "0.3.0"),
+        .package(url: "https://github.com/AustinJiangH/voixful.git", from: "0.3.1"),
         // MLX inference for the optional transcript-formatter LLM (MLXLLM/MLXLMCommon).
         // 3.x is the successor of mlx-swift-examples' LLM libraries; it no longer
         // bundles a tokenizer, so the formatter adapts swift-transformers' own
@@ -58,6 +58,8 @@ let package = Package(
                 .product(name: "VoixfulGraniteTurboCTC", package: "Voixful"),
                 .product(name: "VoixfulCanaryQwen", package: "Voixful"),
                 .product(name: "VoixfulWhisper", package: "Voixful"),
+                .product(name: "VoixfulQwen3ASR", package: "Voixful"),
+                .product(name: "VoixfulGraniteSpeech5", package: "Voixful"),
                 .product(name: "VoixfulFullContext", package: "Voixful"),
                 // Optional final-transcript formatter (small on-device LLM).
                 .product(name: "MLXLLM", package: "mlx-swift-lm"),

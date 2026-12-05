@@ -13,6 +13,8 @@ import VoixfulGraniteNAR
 import VoixfulGraniteTurboCTC
 import VoixfulCanaryQwen
 import VoixfulWhisper
+import VoixfulQwen3ASR
+import VoixfulGraniteSpeech5
 import VoixfulFullContext
 
 public enum TranscriberFactory {
@@ -60,21 +62,13 @@ public enum TranscriberFactory {
         case .whisper:
             return LiveFullContextTranscriber<WhisperEngine>(
                 modelURL: modelURL, piecesURL: pieces, locale: locale)
-        case .qwen3, .granite5:
-            // The engine can detect Qwen3-ASR and Granite Speech 5.0 assets, but
-            // PrivoVoice doesn't ship a catalog row or bundle a live runtime
-            // module for them yet — fail with a clear message instead of loading
-            // the wrong decode path (only reachable via a locally
-            // imported/mislabeled asset).
-            throw UnsupportedBackendError(backend: backend)
-        }
-    }
-
-    /// A backend the engine can detect but this app bundles no live runtime for.
-    public struct UnsupportedBackendError: Error, CustomStringConvertible {
-        public let backend: ModelBackend
-        public var description: String {
-            "The \(backend.rawValue) model backend isn't supported by PrivoVoice yet."
+        case .qwen3:
+            // Qwen3-ASR bundles its own tokens.json; the pieces path is unused.
+            return LiveFullContextTranscriber<Qwen3ASREngine>(
+                modelURL: modelURL, piecesURL: pieces, locale: locale)
+        case .granite5:
+            return LiveFullContextTranscriber<Granite5Engine>(
+                modelURL: modelURL, piecesURL: pieces, locale: locale)
         }
     }
 }
