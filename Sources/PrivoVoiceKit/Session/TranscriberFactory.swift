@@ -60,11 +60,12 @@ public enum TranscriberFactory {
         case .whisper:
             return LiveFullContextTranscriber<WhisperEngine>(
                 modelURL: modelURL, piecesURL: pieces, locale: locale)
-        case .qwen3:
-            // The engine can detect Qwen3-ASR assets, but PrivoVoice doesn't ship
-            // a catalog row or bundle a live runtime module for them yet — fail
-            // with a clear message instead of loading the wrong decode path
-            // (only reachable via a locally imported/mislabeled asset).
+        case .qwen3, .granite5:
+            // The engine can detect Qwen3-ASR and Granite Speech 5.0 assets, but
+            // PrivoVoice doesn't ship a catalog row or bundle a live runtime
+            // module for them yet — fail with a clear message instead of loading
+            // the wrong decode path (only reachable via a locally
+            // imported/mislabeled asset).
             throw UnsupportedBackendError(backend: backend)
         }
     }
