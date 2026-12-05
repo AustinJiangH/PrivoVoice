@@ -147,7 +147,15 @@ for _ in 1 2 3 4 5; do
     if hdiutil detach "$MOUNT_POINT" >/dev/null 2>&1; then detached=1; break; fi
     sleep 1
 done
-[ -n "$detached" ] || hdiutil detach "$MOUNT_POINT" -force >/dev/null
+if [ -z "$detached" ]; then
+    # The volume can already be gone by now (an earlier attempt succeeded while
+    # reporting failure — seen on CI); only fail if it is still mounted.
+    hdiutil detach "$MOUNT_POINT" -force >/dev/null 2>&1 || true
+    if [ -d "$MOUNT_POINT" ] && mount | grep -qF " on $MOUNT_POINT "; then
+        echo "[make-dmg] could not detach $MOUNT_POINT" >&2
+        exit 1
+    fi
+fi
 MOUNT_POINT=""
 
 echo "[make-dmg] converting to compressed UDZO…"
