@@ -15,6 +15,7 @@ import VoixfulCanaryQwen
 import VoixfulWhisper
 import VoixfulQwen3ASR
 import VoixfulGraniteSpeech5
+import VoixfulCohereTranscribe2
 import VoixfulFullContext
 
 public enum TranscriberFactory {
@@ -24,7 +25,8 @@ public enum TranscriberFactory {
     ///   - modelURL: the installed `.aimodel` directory.
     ///   - backend: the model's backend (from the catalog; the engine still
     ///     validates against the asset on load).
-    ///   - locale: BCP-47 locale to request.
+    ///   - locale: BCP-47 locale to request, or `Locale.autoDetect` for a model
+    ///     that can detect the language itself.
     ///   - declaredBackend: the catalog's backend for this spec, used only as a
     ///     fallback if the asset can't be inspected.
     public static func makeLive(
@@ -68,6 +70,12 @@ public enum TranscriberFactory {
                 modelURL: modelURL, piecesURL: pieces, locale: locale)
         case .granite5:
             return LiveFullContextTranscriber<Granite5Engine>(
+                modelURL: modelURL, piecesURL: pieces, locale: locale)
+        case .cohere2:
+            // Self-contained asset (cohere2.json + tokens.json); the pieces path
+            // is unused. The locale picks the decoder's language token on every
+            // pass; `Locale.autoDetect` lets the model detect the language.
+            return LiveFullContextTranscriber<Cohere2Engine>(
                 modelURL: modelURL, piecesURL: pieces, locale: locale)
         }
     }
