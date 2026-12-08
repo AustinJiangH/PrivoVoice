@@ -27,6 +27,7 @@ struct ModelCard: View {
             languageChips
             Divider()
             actionRow
+            languageRow
         }
         .padding(14)
         .background(RoundedRectangle(cornerRadius: 12).fill(.background.secondary))
@@ -176,6 +177,20 @@ struct ModelCard: View {
                 .disabled(spec.download == nil)
                 importButton
                 Spacer()
+            }
+        }
+    }
+
+    /// The spoken-language picker, on the card of the model in use when it
+    /// takes a language; the Auto-detect caveat shows while that's chosen.
+    @ViewBuilder private var languageRow: some View {
+        if isSelected, installState == .installed, spec.acceptsLanguageChoice {
+            VStack(alignment: .leading, spacing: 4) {
+                LanguagePicker(spec: spec)
+                    .fixedSize()
+                if spec.effectiveLanguage(forSetting: env.settings.localeIdentifier) == .autoDetect {
+                    AutoDetectHelp()
+                }
             }
         }
     }

@@ -49,6 +49,8 @@ actor MockEngine: DictationEngine {
     private(set) var fedSamples = 0
     private(set) var endCount = 0
     private(set) var cancelCount = 0
+    /// The locale of the most recent `begin`.
+    private(set) var lastLocale: Locale?
     var finalText = "Hello."
     var throwOnBegin: Error?
     var throwOnEnd: Error?
@@ -59,6 +61,7 @@ actor MockEngine: DictationEngine {
     func begin(modelURL: URL, backend: ModelBackend, locale: Locale,
                format: AudioStreamFormat, onPartial: @escaping @Sendable (String) -> Void) async throws {
         beginCount += 1
+        lastLocale = locale
         self.onPartial = onPartial
         if beginDelayNanos > 0 { try? await Task.sleep(nanoseconds: beginDelayNanos) }
         if let throwOnBegin { throw throwOnBegin }
@@ -91,14 +94,15 @@ final class DictationControllerTests: XCTestCase {
     @MainActor
     private func makeController(
         engine: MockEngine, makeCapture: @escaping @Sendable () -> any AudioCapturing,
-        installed: Bool = true
+        installed: Bool = true, modelID: String? = nil, localeIdentifier: String? = nil
     ) throws -> (DictationController, AppState) {
         let tmp = FileManager.default.temporaryDirectory.appending(path: "voixctl-\(UUID().uuidString)")
         let settings = AppSettings(storeURL: tmp.appending(path: "settings.json"))
         settings.modelsDirectory = tmp.appending(path: "models")
         let store = ModelStore(settings: settings)
+        if let localeIdentifier { settings.localeIdentifier = localeIdentifier }
         if installed {
-            let spec = ModelCatalog.all[0]
+            let spec = try XCTUnwrap(modelID.map { ModelCatalog.spec(id: $0) } ?? ModelCatalog.all[0])
             let asset = store.installURL(for: spec)
             try FileManager.default.createDirectory(at: asset, withIntermediateDirectories: true)
             try Data("x".utf8).write(to: asset.appending(path: "marker"))
@@ -161,6 +165,52 @@ final class DictationControllerTests: XCTestCase {
         let ends = await engine.endCount
         XCTAssertEqual(ends, 2)
         XCTAssertFalse(appState.isModelWarming)
+    }
+
+    // The language setting is resolved against the model in use before it
+    // reaches the engine: auto only for a model that can detect.
+    @MainActor
+    func testAutoLanguageReachesEngineForCohere() async throws {
+        let engine = MockEngine()
+        let box = CaptureBox()
+        let (controller, appState) = try makeController(
+            engine: engine, makeCapture: box.factory(),
+            modelID: "cohere-transcribe-2.0-nano", localeIdentifier: "auto")
+        controller.warmUpModel()
+        await waitUntil { await engine.endCount == 1 }
+        let warmLocale = await engine.lastLocale
+        XCTAssertEqual(warmLocale?.isAutoDetect, true)
+
+        controller.start()
+        await waitUntil { await engine.beginCount == 2 }
+        let startLocale = await engine.lastLocale
+        XCTAssertEqual(startLocale?.isAutoDetect, true)
+        controller.stop()
+        await waitUntil { appState.phase == .idle }
+    }
+
+    @MainActor
+    func testSpecificLanguageReachesEngineForCohere() async throws {
+        let engine = MockEngine()
+        let (controller, _) = try makeController(
+            engine: engine, makeCapture: { MockCapture() },
+            modelID: "cohere-transcribe-2.0", localeIdentifier: "ko-KR")
+        controller.warmUpModel()
+        await waitUntil { await engine.endCount == 1 }
+        let locale = await engine.lastLocale
+        XCTAssertEqual(locale?.identifier, "ko-KR")
+    }
+
+    @MainActor
+    func testAutoLanguageFallsBackForModelWithoutDetection() async throws {
+        let engine = MockEngine()
+        let (controller, _) = try makeController(
+            engine: engine, makeCapture: { MockCapture() },
+            modelID: "nemotron-speech-streaming-en-0.6b", localeIdentifier: "auto")
+        controller.warmUpModel()
+        await waitUntil { await engine.endCount == 1 }
+        let locale = await engine.lastLocale
+        XCTAssertEqual(locale?.identifier, "en-US", "an English-only model gets English, not auto")
     }
 
     // T1.6 — model gating (no mic needed; returns before capture).

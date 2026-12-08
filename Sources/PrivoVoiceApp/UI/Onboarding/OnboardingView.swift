@@ -155,9 +155,11 @@ struct OnboardingView: View {
     }
 
     /// The user's ISO-639 language code (e.g. "en", "de") for language-aware model
-    /// recommendations; defaults to English.
+    /// recommendations; defaults to English. An "auto" setting has no single
+    /// language, so the system language stands in for it.
     private var languageCode: String {
-        Locale(identifier: env.settings.localeIdentifier).language.languageCode?.identifier ?? "en"
+        DictationLanguage(settingValue: env.settings.localeIdentifier).languageCode
+            ?? Locale.current.language.languageCode?.identifier ?? "en"
     }
 
     // MARK: Navigation

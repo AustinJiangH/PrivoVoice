@@ -148,7 +148,9 @@ public final class DictationController {
         }
         // We downmix to mono before feeding the engine.
         let format = AudioStreamFormat(sampleRate: inputFormat.sampleRate, channels: 1)
-        let locale = Locale(identifier: settings.localeIdentifier)
+        // The language setting resolved against this model: auto-detect only
+        // reaches a model that supports it; otherwise the model's default.
+        let locale = spec.transcriberLocale(forSetting: settings.localeIdentifier)
 
         appState.lastError = nil
         appState.setNotice(nil)
@@ -468,7 +470,7 @@ public final class DictationController {
         guard active == nil, !finalizing, warmTask == nil,
               let (spec, url) = resolveModel(), url.path != warmModelPath else { return }
         let engine = self.engine
-        let locale = Locale(identifier: settings.localeIdentifier)
+        let locale = spec.transcriberLocale(forSetting: settings.localeIdentifier)
         let sampleRate = 16_000.0
         warmTask = Task { @MainActor in
             defer { warmTask = nil }

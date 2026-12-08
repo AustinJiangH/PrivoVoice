@@ -66,7 +66,11 @@ public final class AppSettings {
     public var mouseToggleButton: MouseChord? {
         didSet { scheduleSave() }
     }
-    /// BCP-47 locale to request from the transcriber.
+    /// The spoken language: a BCP-47 tag, or "auto" to let a model that
+    /// supports it detect the language. Resolved against the model in use
+    /// when dictation starts (`ModelSpec.transcriberLocale(forSetting:)`), so
+    /// a value the current model can't honor falls back to its default
+    /// language without being overwritten. Default "en-US".
     public var localeIdentifier: String {
         didSet { scheduleSave() }
     }
