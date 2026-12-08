@@ -57,6 +57,20 @@ actor MockEngine: DictationEngine {
     /// Simulates a slow `begin` (a busy sidecar / warming engine).
     var beginDelayNanos: UInt64 = 0
     private var onPartial: (@Sendable (String) -> Void)?
+    /// When set, `begin` reports this loading state (like the real engines).
+    var reportsLoading: Bool?
+    private var onModelLoading: (@Sendable (Bool) -> Void)?
+
+    func begin(modelURL: URL, backend: ModelBackend, locale: Locale, format: AudioStreamFormat,
+               onPartial: @escaping @Sendable (String) -> Void,
+               onModelLoading: @escaping @Sendable (Bool) -> Void) async throws {
+        self.onModelLoading = onModelLoading
+        try await begin(modelURL: modelURL, backend: backend, locale: locale, format: format,
+                        onPartial: onPartial)
+        if let reportsLoading { onModelLoading(reportsLoading) }
+    }
+    func emitModelLoading(_ loading: Bool) { onModelLoading?(loading) }
+    func setReportsLoading(_ v: Bool?) { reportsLoading = v }
 
     func begin(modelURL: URL, backend: ModelBackend, locale: Locale,
                format: AudioStreamFormat, onPartial: @escaping @Sendable (String) -> Void) async throws {
@@ -145,6 +159,32 @@ final class DictationControllerTests: XCTestCase {
         XCTAssertEqual(begins, 1)
         controller.start()
         XCTAssertFalse(appState.isModelWarming, "a warm model doesn't show the warming status")
+        controller.cancel()
+    }
+
+    // "Warming up" follows the engine's own loading signal, not the session's
+    // first guess or the transcriber's status partial: a resident model the
+    // app never warmed itself (e.g. warmed in an earlier session of the
+    // sidecar) shows no warming; a real reload does.
+    @MainActor
+    func testWarmingLabelFollowsEngineLoadingSignal() async throws {
+        let engine = MockEngine()
+        await engine.setReportsLoading(false)
+        let box = CaptureBox()
+        let (controller, appState) = try makeController(engine: engine, makeCapture: box.factory())
+        controller.start()
+        XCTAssertTrue(appState.isModelWarming, "cold guess before the engine answers")
+        await waitUntil { await engine.beginCount == 1 }
+        await waitUntil { !appState.isModelWarming }
+        // The live transcriber's notice is status, not a loading signal.
+        await engine.emitPartial("[ preparing Model — first pass can take a while ]")
+        try? await Task.sleep(nanoseconds: 20_000_000)
+        XCTAssertFalse(appState.isModelWarming)
+        // A real (re)load reported by the engine shows the label.
+        await engine.emitModelLoading(true)
+        await waitUntil { appState.isModelWarming }
+        await engine.emitModelLoading(false)
+        await waitUntil { !appState.isModelWarming }
         controller.cancel()
     }
 

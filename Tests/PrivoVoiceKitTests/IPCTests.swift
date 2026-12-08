@@ -44,7 +44,7 @@ final class IPCFramingTests: XCTestCase {
             .pong, .ready, .partial("hello wor"), .partial(""), .final("Hello, world."),
             .error("could not load model"),
             .formatted("First: eggs. Then: milk."), .formatted(""),
-            .warmed,
+            .warmed, .modelLoading(true), .modelLoading(false),
         ]
         let decoded = roundTrip(responses.map { $0.encoded() }).map { EngineResponse.decode($0) }
         XCTAssertEqual(decoded, responses.map { Optional($0) })

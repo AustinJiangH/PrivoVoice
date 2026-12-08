@@ -59,6 +59,11 @@ public enum EngineResponse: Sendable, Equatable {
     /// sent whether or not the load succeeded; a failed load simply means the
     /// first `.format` pays the cold cost as before).
     case warmed
+    /// Whether the session's speech model is loading (true: a cold load /
+    /// reload is in progress, the UI says "Warming up"; false: it is resident
+    /// and ready). Sent after `.begin` — once with the current state, and
+    /// again with `false` when a load finishes.
+    case modelLoading(Bool)
 }
 
 // MARK: - Opcodes
@@ -82,6 +87,7 @@ enum Opcode {
     static let error: UInt8 = 0x85
     static let formatted: UInt8 = 0x86
     static let warmed: UInt8 = 0x87
+    static let modelLoading: UInt8 = 0x88
 }
 
 // MARK: - Encoding
@@ -186,6 +192,7 @@ public extension EngineResponse {
         case let .error(t):   return Frame.make(Opcode.error, Data(t.utf8))
         case let .formatted(t): return Frame.make(Opcode.formatted, Data(t.utf8))
         case .warmed: return Frame.make(Opcode.warmed, Data())
+        case let .modelLoading(b): return Frame.make(Opcode.modelLoading, Data([b ? 1 : 0]))
         }
     }
 
@@ -198,6 +205,7 @@ public extension EngineResponse {
         case Opcode.error:   return .error(String(decoding: frame.payload, as: UTF8.self))
         case Opcode.formatted: return .formatted(String(decoding: frame.payload, as: UTF8.self))
         case Opcode.warmed: return .warmed
+        case Opcode.modelLoading: return .modelLoading(frame.payload.first == 1)
         default: return nil
         }
     }

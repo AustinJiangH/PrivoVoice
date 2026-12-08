@@ -19,6 +19,22 @@ import VoixfulCohereTranscribe2
 import VoixfulFullContext
 
 public enum TranscriberFactory {
+    /// The backend an asset actually needs — detected from the asset itself
+    /// (same as the CLI `mic` path), so an imported or mislabeled `.aimodel`
+    /// loads the right runtime; the catalog's declared backend only when the
+    /// on-disk summary can't be read.
+    public static func resolvedBackend(modelURL: URL, declared: ModelBackend) -> ModelBackend {
+        (try? ModelBackend.detect(modelURL: modelURL)) ?? declared
+    }
+
+    /// Full-context backends are kept resident across utterances (one warm
+    /// engine vending a live transcriber per dictation, via Voixful's
+    /// `loadResidentModel`). Nemotron streams through its own per-utterance
+    /// transcriber (`makeLive`).
+    public static func usesResidency(_ backend: ModelBackend) -> Bool {
+        backend != .nemotron
+    }
+
     /// Construct a live-dictation transcriber for an installed `.aimodel`.
     ///
     /// - Parameters:
@@ -37,7 +53,7 @@ public enum TranscriberFactory {
         // the runtime it actually needs instead of failing opaquely against the
         // catalog's declared backend. Fall back to the declared backend only if
         // the on-disk summary can't be read.
-        let backend = (try? ModelBackend.detect(modelURL: modelURL)) ?? declaredBackend
+        let backend = resolvedBackend(modelURL: modelURL, declared: declaredBackend)
 
         // Full-context backends read a sibling `pieces.txt` bundled in the asset.
         let pieces = modelURL.appending(path: "pieces.txt")

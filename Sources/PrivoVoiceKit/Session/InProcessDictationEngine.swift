@@ -6,6 +6,7 @@ import AVFoundation
 import Foundation
 import VoixfulSpeech
 import VoixfulEngine
+import VoixfulKit
 
 public actor InProcessDictationEngine: DictationEngine {
     private var analyzer: VoixfulAnalyzer?
@@ -17,6 +18,16 @@ public actor InProcessDictationEngine: DictationEngine {
     /// for), kept warm across utterances so only the first format cold-loads.
     private var formatter: TranscriptFormatter?
     private var formatterPath: String?
+    /// The resident speech model (full-context backends): loaded + warmed once
+    /// and reused by every utterance, so a dictation never reloads functions
+    /// or re-pays first-pass costs. Replaced when another model is selected.
+    private var resident: (path: String, load: Task<any ResidentModel, Error>, model: (any ResidentModel)?)?
+
+    /// Keep the speech model loaded while it is the selected model; free it
+    /// only under OS memory pressure (the next dictation then reloads it and
+    /// says so). No idle timer: dictation comes in bursts with long gaps, and
+    /// an idle offload is exactly the "warming up again" the user notices.
+    static let residentOffload = OffloadPolicy(idle: nil, onMemoryPressure: true)
 
     public init() {}
 
@@ -27,25 +38,132 @@ public actor InProcessDictationEngine: DictationEngine {
         format streamFormat: AudioStreamFormat,
         onPartial: @escaping @Sendable (String) -> Void
     ) async throws {
-        // Build the transcriber up front so a bad model fails before capture.
-        let transcriber = try TranscriberFactory.makeLive(
-            modelURL: modelURL, backend: backend, locale: locale)
+        try await begin(modelURL: modelURL, backend: backend, locale: locale, format: streamFormat,
+                        onPartial: onPartial, onModelLoading: { _ in })
+    }
 
+    public func begin(
+        modelURL: URL,
+        backend declaredBackend: ModelBackend,
+        locale: Locale,
+        format streamFormat: AudioStreamFormat,
+        onPartial: @escaping @Sendable (String) -> Void,
+        onModelLoading: @escaping @Sendable (Bool) -> Void
+    ) async throws {
         guard let fmt = AVAudioFormat(
             standardFormatWithSampleRate: streamFormat.sampleRate,
             channels: AVAudioChannelCount(max(1, streamFormat.channels))
         ) else {
             throw EngineError.badFormat
         }
-        self.format = fmt
-
-        let analyzer = VoixfulAnalyzer(modules: [transcriber])
+        let backend = TranscriberFactory.resolvedBackend(modelURL: modelURL, declared: declaredBackend)
         let (stream, continuation) = AsyncStream<AnalyzerInput>.makeStream(bufferingPolicy: .unbounded)
-        self.analyzer = analyzer
+        self.format = fmt
         self.inputContinuation = continuation
 
-        // Read results: partials via the callback, keep the last final.
-        self.readerTask = Task {
+        guard TranscriberFactory.usesResidency(backend) else {
+            // Streaming (Nemotron): a fresh transcriber per utterance, built up
+            // front so a bad model fails before capture; it loads in prepare().
+            let transcriber = try TranscriberFactory.makeLive(
+                modelURL: modelURL, backend: backend, locale: locale)
+            onModelLoading(true)
+            run(transcriber, stream: stream, onPartial: onPartial,
+                loaded: { onModelLoading(false) })
+            return
+        }
+
+        // Full-context: the shared resident model. Returning promptly matters
+        // (the sidecar acks `.begin` only after this returns, under a 20 s
+        // timeout, and the mic audio is held until then): a cold load runs in
+        // `startTask`, and the audio fed meanwhile queues in `stream`.
+        let load = residentLoad(modelURL: modelURL, backend: backend, locale: locale)
+        let path = modelURL.path
+        let ready = await isReady(path: path)
+        onModelLoading(!ready)
+        self.startTask = Task {
+            let model: any ResidentModel
+            do { model = try await load.value } catch {
+                self.loadFailed(path: path)   // the next begin retries
+                throw error
+            }
+            self.loaded(model, path: path)
+            let transcriber = try await model.transcriber(locale: locale)   // reloads if offloaded
+            // Cancelled while loading: never wire up a session nobody ends.
+            if Task.isCancelled { await transcriber.cancel(); throw CancellationError() }
+            if !ready { onModelLoading(false) }
+            try await self.start(transcriber, stream: stream, onPartial: onPartial)
+        }
+    }
+
+    /// The resident model for `modelURL`, loading it when it isn't resident
+    /// (and dropping a different one: one speech model at a time).
+    private func residentLoad(modelURL: URL, backend: ModelBackend, locale: Locale)
+        -> Task<any ResidentModel, Error> {
+        if let resident, resident.path == modelURL.path { return resident.load }
+        if let old = resident?.load {
+            Task { if let model = try? await old.value { await model.unload() } }
+        }
+        let load = Task<any ResidentModel, Error> {
+            try await loadResidentModel(
+                model: modelURL, locale: locale, backend: backend, offload: Self.residentOffload)
+        }
+        resident = (modelURL.path, load, nil)
+        return load
+    }
+
+    /// The resident model for `path` has finished loading and is warm (not
+    /// offloaded under memory pressure, not reloading).
+    private func isReady(path: String) async -> Bool {
+        guard let resident, resident.path == path, let model = resident.model else { return false }
+        return await model.state == .ready
+    }
+
+    private func loadFailed(path: String) {
+        if resident?.path == path { resident = nil }
+    }
+
+    private func loaded(_ model: any ResidentModel, path: String) {
+        guard resident?.path == path else { return }
+        resident?.model = model
+    }
+
+    /// Drop the cached resident speech model (tests, memory).
+    public func unloadSpeechModel() async {
+        guard let load = resident?.load else { return }
+        resident = nil
+        await (try? load.value)?.unload()
+    }
+
+    /// Wire `transcriber` into a fresh analyzer and start pumping `stream`.
+    private func start(
+        _ transcriber: any Transcribing, stream: AsyncStream<AnalyzerInput>,
+        onPartial: @escaping @Sendable (String) -> Void
+    ) async throws {
+        let analyzer = VoixfulAnalyzer(modules: [transcriber])
+        self.analyzer = analyzer
+        self.readerTask = Self.reader(transcriber, onPartial: onPartial)
+        try await analyzer.start(inputSequence: stream)
+    }
+
+    private func run(
+        _ transcriber: any Transcribing, stream: AsyncStream<AnalyzerInput>,
+        onPartial: @escaping @Sendable (String) -> Void, loaded: @escaping @Sendable () -> Void
+    ) {
+        let analyzer = VoixfulAnalyzer(modules: [transcriber])
+        self.analyzer = analyzer
+        self.readerTask = Self.reader(transcriber, onPartial: onPartial)
+        // Cold-load the model + start pumping in the background; end() waits on it.
+        self.startTask = Task {
+            try await analyzer.start(inputSequence: stream)
+            loaded()
+        }
+    }
+
+    /// Read results: partials via the callback, keep the last final.
+    private static func reader(
+        _ transcriber: any Transcribing, onPartial: @escaping @Sendable (String) -> Void
+    ) -> Task<String?, Never> {
+        Task {
             var lastFinal: String?
             do {
                 for try await result in transcriber.results {
@@ -57,9 +175,6 @@ public actor InProcessDictationEngine: DictationEngine {
             }
             return lastFinal
         }
-
-        // Cold-load the model + start pumping in the background; end() waits on it.
-        self.startTask = Task { try await analyzer.start(inputSequence: stream) }
     }
 
     public func feed(_ samples: [Float]) {
@@ -87,6 +202,7 @@ public actor InProcessDictationEngine: DictationEngine {
 
     public func cancel() async {
         inputContinuation?.finish()
+        startTask?.cancel()
         await analyzer?.cancelAndFinishNow()
         readerTask?.cancel()
         cleanup()

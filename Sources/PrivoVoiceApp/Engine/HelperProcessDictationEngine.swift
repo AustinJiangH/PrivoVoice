@@ -17,6 +17,7 @@ public actor HelperProcessDictationEngine: DictationEngine {
     private var stdin: FileHandle?
     private var consumeTask: Task<Void, Never>?
     private var onPartial: (@Sendable (String) -> Void)?
+    private var onModelLoading: (@Sendable (Bool) -> Void)?
     private var pendingBegin: CheckedContinuation<Void, Error>?
     private var pendingEnd: CheckedContinuation<String, Error>?
     private var pendingFormat: CheckedContinuation<String, Error>?
@@ -69,8 +70,18 @@ public actor HelperProcessDictationEngine: DictationEngine {
         modelURL: URL, backend: ModelBackend, locale: Locale,
         format: AudioStreamFormat, onPartial: @escaping @Sendable (String) -> Void
     ) async throws {
+        try await begin(modelURL: modelURL, backend: backend, locale: locale, format: format,
+                        onPartial: onPartial, onModelLoading: { _ in })
+    }
+
+    public func begin(
+        modelURL: URL, backend: ModelBackend, locale: Locale,
+        format: AudioStreamFormat, onPartial: @escaping @Sendable (String) -> Void,
+        onModelLoading: @escaping @Sendable (Bool) -> Void
+    ) async throws {
         try ensureRunning()
         self.onPartial = onPartial
+        self.onModelLoading = onModelLoading
         // Await the sidecar's ack so a bad model/backend surfaces as a thrown
         // error here (not a silent empty transcript later).
         try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, Error>) in
@@ -250,6 +261,8 @@ public actor HelperProcessDictationEngine: DictationEngine {
             resumeBegin(.success(()))
         case let .partial(text):
             onPartial?(text)
+        case let .modelLoading(loading):
+            onModelLoading?(loading)
         case let .final(text):
             resumeEnd(.success(text))
         case let .formatted(text):
@@ -295,6 +308,7 @@ public actor HelperProcessDictationEngine: DictationEngine {
         process = nil
         stdin = nil
         onPartial = nil
+        onModelLoading = nil
         consumeTask = nil
     }
 
