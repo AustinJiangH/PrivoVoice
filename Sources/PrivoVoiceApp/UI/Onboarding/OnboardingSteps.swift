@@ -371,7 +371,7 @@ private struct OptionToggle: View {
 struct FormattingStep: View {
     /// Whether the user has already opted in (mirrors `settings.formatFinalTranscript`).
     var enabled: Bool
-    /// Live install state of the cleanup model (mirrors `FormatterStore.shared.phase`).
+    /// Live install state of the cleanup model (mirrors `env.formatter.phase`).
     var phase: FormatterStore.Phase
     var modelName: String
     var sizeDescription: String

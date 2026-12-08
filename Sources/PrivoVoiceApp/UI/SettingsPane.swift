@@ -99,11 +99,11 @@ struct SettingsPane: View {
         .scrollContentBackground(.hidden)   // let the panel tint show through
         .navigationTitle("Settings")
         .alert("Download formatting model?", isPresented: $confirmFormatterDownload) {
-            Button("Download") { FormatterStore.shared.download() }
+            Button("Download") { env.formatter.download() }
             Button("Cancel", role: .cancel) { env.settings.formatFinalTranscript = false }
         } message: {
-            Text("PrivoVoice will download \(FormatterStore.shared.displayName) "
-                 + "(\(FormatterStore.shared.approxSizeDescription)) from Hugging Face "
+            Text("PrivoVoice will download \(env.formatter.displayName) "
+                 + "(\(env.formatter.approxSizeDescription)) from Hugging Face "
                  + "to your Mac.")
         }
     }
@@ -218,7 +218,7 @@ struct SettingsPane: View {
                     // transcripts until the model is ready. No prompt while a
                     // download is already in flight (or the model is installed).
                     guard enabled else { return }
-                    switch FormatterStore.shared.phase {
+                    switch env.formatter.phase {
                     case .notInstalled, .failed: confirmFormatterDownload = true
                     case .downloading, .installed: break
                     }
@@ -255,13 +255,13 @@ struct SettingsPane: View {
             // with and no download running — say so, with a Download action
             // right in the callout.
             if settings.formatFinalTranscript {
-                switch FormatterStore.shared.phase {
+                switch env.formatter.phase {
                 case .notInstalled, .failed:
                     WarningCallout(
                         message: "Formatting is on but the model isn't installed — "
                             + "transcripts are delivered unformatted.",
                         actionTitle: "Download",
-                        action: { FormatterStore.shared.download() })
+                        action: { env.formatter.download() })
                 case .downloading, .installed:
                     EmptyView()
                 }
@@ -271,10 +271,10 @@ struct SettingsPane: View {
         }
     }
 
-    /// The cleanup-model management row, driven by `FormatterStore.shared`.
+    /// The cleanup-model management row, driven by `env.formatter`.
     @ViewBuilder
     private var formatterModelRow: some View {
-        let store = FormatterStore.shared
+        let store = env.formatter
         LabeledContent(store.displayName) {
             switch store.phase {
             case .notInstalled:

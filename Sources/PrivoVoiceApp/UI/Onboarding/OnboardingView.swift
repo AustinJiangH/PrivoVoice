@@ -121,14 +121,14 @@ struct OnboardingView: View {
         case .formatting:
             FormattingStep(
                 enabled: settings.formatFinalTranscript,
-                phase: FormatterStore.shared.phase,
-                modelName: FormatterStore.shared.displayName,
-                sizeDescription: FormatterStore.shared.approxSizeDescription,
+                phase: env.formatter.phase,
+                modelName: env.formatter.displayName,
+                sizeDescription: env.formatter.approxSizeDescription,
                 onEnable: {
                     // Opt in and start the download in the background; onboarding
                     // keeps moving and Settings has the full management UI.
                     env.settings.formatFinalTranscript = true
-                    FormatterStore.shared.download()
+                    env.formatter.download()
                 },
                 onContinue: advance,
                 onBack: back)
