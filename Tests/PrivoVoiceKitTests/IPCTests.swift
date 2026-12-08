@@ -13,6 +13,9 @@ final class IPCFramingTests: XCTestCase {
             .ping,
             .begin(modelPath: "/models/x.aimodel", backend: "nemotron", locale: "en-US",
                    sampleRate: 48000, channels: 1),
+            // Auto-detect crosses to the sidecar as the plain "auto" identifier.
+            .begin(modelPath: "/models/y.aimodel", backend: "cohere2", locale: "auto",
+                   sampleRate: 16000, channels: 1),
             .audio([0.0, 0.25, -0.5, 0.75, -1.0]),
             .audio([]),
             .end,

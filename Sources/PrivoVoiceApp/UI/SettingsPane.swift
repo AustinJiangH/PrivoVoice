@@ -19,6 +19,8 @@ struct SettingsPane: View {
             hotkeysSection
 
             Section("Dictation") {
+                languageRows
+
                 Toggle("Copy transcript to clipboard automatically", isOn: $settings.autoCopy)
 
                 Toggle("Add a space before each dictation", isOn: $settings.autoSpacing)
@@ -103,6 +105,28 @@ struct SettingsPane: View {
             Text("PrivoVoice will download \(FormatterStore.shared.displayName) "
                  + "(\(FormatterStore.shared.approxSizeDescription)) from Hugging Face "
                  + "to your Mac.")
+        }
+    }
+
+    /// The spoken language for the model in use: a picker when the model takes
+    /// one (with the Auto-detect caveat when it can detect), otherwise a note
+    /// on how the model handles language. Nothing until a model is selected.
+    @ViewBuilder
+    private var languageRows: some View {
+        if let spec = env.settings.selectedModelID.flatMap(ModelCatalog.spec(id:)) {
+            if spec.acceptsLanguageChoice {
+                LanguagePicker(spec: spec)
+                if spec.supportsAutoDetect {
+                    AutoDetectHelp()
+                }
+            } else {
+                LabeledContent("Language") {
+                    Text(spec.languages.count == 1
+                         ? "\(spec.languages[0].displayName) only"
+                         : "Detected automatically")
+                        .foregroundStyle(.secondary)
+                }
+            }
         }
     }
 
