@@ -34,7 +34,7 @@ struct MouseChordRecorderView: View {
                 Button(action: toggle) {
                     HStack {
                         Image(systemName: recording ? "record.circle" : "computermouse")
-                            .foregroundStyle(recording ? AppTheme.danger : .secondary)
+                            .foregroundStyle(recording ? Tone.danger.ink : Theme.iconIdle)
                         if recording {
                             if pending.isEmpty {
                                 Text("Press mouse button(s)…  (Esc to cancel)")
@@ -48,9 +48,12 @@ struct MouseChordRecorderView: View {
                         Spacer()
                     }
                     .frame(minWidth: 200)
+                    .padding(.horizontal, 10)
+                    .frame(minHeight: 28)
+                    .filledInput(ring: recording ? Theme.danger.opacity(0.7) : nil)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.plain)
 
                 // Sibling control so the click clears instead of toggling recording.
                 if !recording && chord != nil {
@@ -58,7 +61,7 @@ struct MouseChordRecorderView: View {
                         chord = nil
                     } label: {
                         Image(systemName: "xmark.circle.fill")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Theme.iconIdle)
                     }
                     .buttonStyle(.borderless)
                     .help("Clear mouse binding")
@@ -67,7 +70,7 @@ struct MouseChordRecorderView: View {
             if let rejection {
                 Text(rejection)
                     .font(.caption2)
-                    .foregroundStyle(AppTheme.warningText)
+                    .foregroundStyle(Tone.warning.ink)
             }
         }
         .onDisappear(perform: stop)
@@ -144,7 +147,7 @@ struct MouseChordBadges: View {
                     if index > 0 {
                         Text("+")
                             .font(.caption2.weight(.semibold))
-                            .foregroundStyle(.tertiary)
+                            .foregroundStyle(Theme.iconIdle)
                     }
                     KeyCap(text: token, muted: false)
                 }

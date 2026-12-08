@@ -3,23 +3,14 @@
 import SwiftUI
 import PrivoVoiceKit
 
-/// A pill with an icon + label, tinted by role.
+/// A chip with an icon + label, neutral unless a tone carries meaning.
 struct CapabilityBadge: View {
     let icon: String
     let text: String
-    var tint: Color = .secondary
+    var tone: Tone = .neutral
 
     var body: some View {
-        HStack(spacing: 4) {
-            Image(systemName: icon)
-                .imageScale(.small)
-            Text(text)
-                .font(.caption2.weight(.medium))
-        }
-        .padding(.horizontal, 7)
-        .padding(.vertical, 3)
-        .foregroundStyle(tint)
-        .background(tint.opacity(0.14), in: Capsule())
+        Chip(text: text, systemImage: icon, tone: tone)
     }
 }
 
@@ -29,22 +20,15 @@ struct RankBadge: View {
     let rank: Int
 
     private var isTop: Bool { rank == 1 }
-    private var tint: Color { isTop ? AppTheme.accent : .secondary }
 
     var body: some View {
-        HStack(spacing: 4) {
+        Group {
             if isTop {
-                Image(systemName: "star.fill").imageScale(.small)
-                Text("Recommended")
+                Chip(text: "Recommended", systemImage: "star.fill", tone: .accent)
             } else {
-                Text("#\(rank)")
+                Chip(text: "#\(rank)")
             }
         }
-        .font(.caption2.weight(.semibold))
-        .padding(.horizontal, 8)
-        .padding(.vertical, 3)
-        .foregroundStyle(tint)
-        .background(tint.opacity(0.16), in: Capsule())
         .help(isTop ? "Recommended for this use case" : "Also good — alternate #\(rank)")
     }
 }
@@ -53,21 +37,25 @@ struct RankBadge: View {
 struct RatingBadge: View {
     let label: String
     let rating: Rating
-    var tint: Color = AppTheme.info
 
     var body: some View {
         HStack(spacing: 5) {
             Text(label)
-                .font(.caption2)
-                .foregroundStyle(.secondary)
+                .font(Typeface.chip)
+                .foregroundStyle(Theme.textOnFill)
             HStack(spacing: 2) {
                 ForEach(1...3, id: \.self) { i in
                     Circle()
-                        .fill(i <= rating.rawValue ? tint : Color.secondary.opacity(0.25))
+                        .fill(i <= rating.rawValue ? Theme.accent : Theme.text.opacity(0.12))
                         .frame(width: 6, height: 6)
                 }
             }
         }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 3)
+        .background(Theme.fillSecondary, in: Capsule(style: .continuous))
         .help("\(label): \(rating.label)")
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(label): \(rating.label)")
     }
 }

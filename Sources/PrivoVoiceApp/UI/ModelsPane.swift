@@ -12,10 +12,26 @@ struct ModelsPane: View {
 
     @State private var searchText = ""
     @State private var languageFilter: LanguageTag?
+    @FocusState private var searchFocused: Bool
 
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 28) {
+            LazyVStack(alignment: .leading, spacing: Theme.Space.xxl + 4) {
+                PageHeader("Models") {
+                    HStack(spacing: Theme.Space.sm) {
+                        searchField
+                        languageMenu
+                        Button {
+                            env.store.refresh()
+                        } label: {
+                            Image(systemName: "arrow.clockwise")
+                        }
+                        .buttonStyle(.icon(.secondary, side: 30))
+                        .help("Rescan the models folder")
+                        .accessibilityLabel("Rescan the models folder")
+                    }
+                }
+
                 let sections = visibleSections
                 ForEach(sections) { section in
                     sectionView(section)
@@ -25,34 +41,31 @@ struct ModelsPane: View {
                         "No models match",
                         systemImage: "magnifyingglass",
                         description: Text("Try a different search or language."))
+                        .foregroundStyle(Theme.textMuted)
                         .frame(maxWidth: .infinity)
                         .padding(.top, 40)
                 }
             }
-            .padding(16)
+            .padding(.horizontal, Theme.Space.page)
+            .padding(.top, Theme.Space.sm)
+            .padding(.bottom, Theme.Space.page)
         }
         .navigationTitle("Models")
-        .searchable(text: $searchText, placement: .toolbar, prompt: "Search models")
         .onAppear { env.store.refresh() }   // pick up assets added since launch
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                languageMenu
-            }
-            ToolbarItem(placement: .primaryAction) {
-                Button {
-                    env.store.refresh()
-                } label: {
-                    Image(systemName: "arrow.clockwise")
-                }
-                .help("Rescan the models folder")
-            }
+        .background {
+            // ⌘F focuses the search field, as the toolbar search did.
+            Button("Search models") { searchFocused = true }
+                .keyboardShortcut("f", modifiers: .command)
+                .opacity(0)
+                .frame(width: 0, height: 0)
+                .accessibilityHidden(true)
         }
     }
 
     // MARK: - Sections
 
     private func sectionView(_ section: UseCaseSection) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: Theme.Space.md) {
             sectionHeader(section)
             ForEach(section.entries) { entry in
                 ModelCard(spec: entry.spec, rank: entry.rank)
@@ -61,24 +74,49 @@ struct ModelsPane: View {
     }
 
     private func sectionHeader(_ section: UseCaseSection) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: section.systemImage)
-                .font(.title3.weight(.semibold))
-                .foregroundStyle(AppTheme.accent)
-                .frame(width: 36, height: 36)
-                .background(AppTheme.accent.opacity(0.14), in: RoundedRectangle(cornerRadius: 9))
+        HStack(spacing: Theme.Space.md) {
+            IconTile(systemImage: section.systemImage, side: 34)
             VStack(alignment: .leading, spacing: 2) {
                 Text(section.title)
-                    .font(.title3.weight(.bold))
+                    .font(Typeface.sectionTitle)
+                    .foregroundStyle(Theme.text)
+                    .accessibilityAddTraits(.isHeader)
                 Text(section.tagline)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .font(Typeface.callout)
+                    .foregroundStyle(Theme.textMuted)
             }
             Spacer(minLength: 0)
         }
     }
 
-    // MARK: - Toolbar
+    // MARK: - Header controls
+
+    private var searchField: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(Theme.iconIdle)
+                .accessibilityHidden(true)
+            TextField("Search models", text: $searchText)
+                .textFieldStyle(.plain)
+                .focused($searchFocused)
+                .onExitCommand { searchText = ""; searchFocused = false }
+            if !searchText.isEmpty {
+                Button {
+                    searchText = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(Theme.iconIdle)
+                }
+                .buttonStyle(.plain)
+                .help("Clear search")
+                .accessibilityLabel("Clear search")
+            }
+        }
+        .font(Typeface.body)
+        .padding(.horizontal, 10)
+        .frame(width: 200, height: 30)
+        .filledInput(ring: searchFocused ? Theme.accent.opacity(0.7) : nil)
+    }
 
     private var languageMenu: some View {
         Menu {
@@ -97,7 +135,13 @@ struct ModelsPane: View {
             }
         } label: {
             Label(languageFilter?.displayName ?? "All languages", systemImage: "globe")
+                .labelStyle(TightLabelStyle())
+                .font(Typeface.body.weight(.medium))
+                .foregroundStyle(Theme.textOnFill)
         }
+        .menuStyle(.button)
+        .buttonStyle(.themed(.secondary))
+        .fixedSize()
     }
 
     // MARK: - Data

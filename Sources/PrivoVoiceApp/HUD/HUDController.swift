@@ -232,7 +232,7 @@ final class HUDController {
     }
 
     private static func host(_ view: some View, size: NSSize) -> NSView {
-        let host = NSHostingView(rootView: view.tint(AppTheme.accent))
+        let host = NSHostingView(rootView: view.tint(HUDTheme.accent))
         host.frame = NSRect(origin: .zero, size: size)
         // On a notched display the window's top safe-area inset covers the
         // menu-bar strip; SwiftUI would push the island down below it. The

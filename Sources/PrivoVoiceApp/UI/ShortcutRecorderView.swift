@@ -32,7 +32,7 @@ struct ShortcutRecorderView: View {
             if let rejection {
                 Text(rejection)
                     .font(.caption2)
-                    .foregroundStyle(AppTheme.warningText)
+                    .foregroundStyle(Tone.warning.ink)
             }
         }
     }
@@ -42,7 +42,7 @@ struct ShortcutRecorderView: View {
             Button(action: toggle) {
                 HStack {
                     Image(systemName: recording ? "record.circle" : "keyboard")
-                        .foregroundStyle(recording ? AppTheme.danger : .secondary)
+                        .foregroundStyle(recording ? Tone.danger.ink : Theme.iconIdle)
                     if recording {
                         Text("Press keys…  (Esc to cancel)")
                             .monospaced()
@@ -52,9 +52,12 @@ struct ShortcutRecorderView: View {
                     Spacer()
                 }
                 .frame(minWidth: 200)
+                .padding(.horizontal, 10)
+                .frame(minHeight: 28)
+                .filledInput(ring: recording ? Theme.danger.opacity(0.7) : nil)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.plain)
 
             // Sibling control, not nested in the recorder button's label, so the
             // click reliably clears instead of toggling recording.
@@ -63,7 +66,7 @@ struct ShortcutRecorderView: View {
                     combo = .unset
                 } label: {
                     Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.iconIdle)
                 }
                 .buttonStyle(.borderless)
                 .help("Clear shortcut")

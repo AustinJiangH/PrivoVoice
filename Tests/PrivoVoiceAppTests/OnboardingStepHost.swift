@@ -13,6 +13,6 @@ struct OnboardingStepHost<Content: View>: View {
             .frame(maxWidth: 560, maxHeight: .infinity)
             .padding(28)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(AppTheme.backgroundTint.ignoresSafeArea())
+            .background(Theme.background.ignoresSafeArea())
     }
 }

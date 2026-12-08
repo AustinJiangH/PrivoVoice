@@ -53,15 +53,9 @@ struct OnboardingView: View {
     // MARK: Chrome
 
     private var background: some View {
-        ZStack {
-            // Opaque themed base so the main split view behind is fully hidden.
-            Rectangle().fill(AppTheme.backgroundTint)
-            // A soft accent wash at the top for a little warmth.
-            LinearGradient(
-                colors: [AppTheme.accent.opacity(0.14), .clear],
-                startPoint: .top, endPoint: .center)
-        }
-        .ignoresSafeArea()
+        // Opaque page colour so the main window behind is fully hidden.
+        Rectangle().fill(Theme.background)
+            .ignoresSafeArea()
     }
 
     private var topBar: some View {
@@ -69,8 +63,7 @@ struct OnboardingView: View {
             ProgressDots(count: OnboardingStep.allCases.count, current: stepIndex)
             Spacer()
             Button("Skip", action: skipAll)
-                .buttonStyle(.borderless)
-                .foregroundStyle(.secondary)
+                .buttonStyle(.themed(.ghost))
         }
         .frame(maxWidth: 560)
     }
@@ -195,7 +188,7 @@ struct ProgressDots: View {
         HStack(spacing: 7) {
             ForEach(0..<max(count, 1), id: \.self) { i in
                 Capsule()
-                    .fill(i <= current ? AnyShapeStyle(AppTheme.accent) : AnyShapeStyle(.quaternary))
+                    .fill(i <= current ? Theme.accent : Theme.border)
                     .frame(width: i == current ? 20 : 7, height: 7)
                     .animation(.smooth, value: current)
             }
@@ -235,21 +228,22 @@ struct OnboardingScaffold<Content: View>: View {
     }
 
     private var header: some View {
-        VStack(spacing: 14) {
-            ZStack {
-                Circle()
-                    .fill(AppTheme.accent.opacity(0.16))
-                    .frame(width: 68, height: 68)
-                Image(systemName: systemImage)
-                    .font(.system(size: 30, weight: .semibold))
-                    .foregroundStyle(AppTheme.accent)
-            }
+        VStack(spacing: Theme.Space.md) {
+            Image(systemName: systemImage)
+                .font(.system(size: 26, weight: .medium))
+                .foregroundStyle(Theme.text)
+                .frame(width: 60, height: 60)
+                .background(Theme.surface, in: Circle())
+                .overlay(Circle().strokeBorder(Theme.border, lineWidth: Theme.hairline))
+                .accessibilityHidden(true)
             Text(title)
-                .font(.system(.largeTitle, design: .rounded).weight(.bold))
+                .font(Typeface.display)
+                .foregroundStyle(Theme.text)
                 .multilineTextAlignment(.center)
+                .accessibilityAddTraits(.isHeader)
             Text(subtitle)
-                .font(.system(.title3, design: .rounded))
-                .foregroundStyle(.secondary)
+                .font(.title3)
+                .foregroundStyle(Theme.textMuted)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -263,19 +257,15 @@ struct OnboardingScaffold<Content: View>: View {
                 } label: {
                     Label("Back", systemImage: "chevron.left")
                 }
-                .buttonStyle(.borderless)
-                .foregroundStyle(.secondary)
+                .buttonStyle(.themed(.ghost))
             }
             Spacer()
             if let secondaryTitle, let onSecondary {
                 Button(secondaryTitle, action: onSecondary)
-                    .buttonStyle(.borderless)
-                    .foregroundStyle(.secondary)
+                    .buttonStyle(.themed(.ghost))
             }
             Button(primaryTitle, action: onPrimary)
-                .buttonStyle(.borderedProminent)
-                .tint(AppTheme.accent)
-                .controlSize(.large)
+                .buttonStyle(.themed(.primary, size: .large))
                 .disabled(primaryDisabled)
                 .keyboardShortcut(.defaultAction)
         }
@@ -295,7 +285,7 @@ struct OnboardingScaffold<Content: View>: View {
         onBack: {},
         content: {
             RoundedRectangle(cornerRadius: 12)
-                .fill(.quaternary)
+                .fill(Theme.fillSecondary)
                 .frame(height: 160)
         })
     .frame(width: 560, height: 640)

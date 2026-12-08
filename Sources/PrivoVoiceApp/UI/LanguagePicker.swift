@@ -29,8 +29,8 @@ struct LanguagePicker: View {
 struct AutoDetectHelp: View {
     var body: some View {
         Text(DictationLanguage.autoDetectHelp)
-            .font(.caption)
-            .foregroundStyle(.secondary)
+            .font(Typeface.caption)
+            .foregroundStyle(Theme.textMuted)
             .fixedSize(horizontal: false, vertical: true)
     }
 }
