@@ -6,12 +6,15 @@
 //                            staging dir, then atomically swap it into place.
 //   • importLocal(_:from:) — copy an existing local `.aimodel` directory in.
 //
-// Per-model progress is observable so the Models page can show a bar. Downloads
-// are cancellable. `@MainActor` throughout; the network work is `await`ed so the
-// main actor is never blocked.
+// Per-model progress is observable so the Models page can show a bar. Progress
+// is byte-level: while a file transfers, its received byte count is sampled
+// (~10×/s) so the bar moves during the one huge `main.mlirb`, not just between
+// files. Downloads are cancellable. `@MainActor` throughout; the network work is
+// `await`ed so the main actor is never blocked.
 
 import Foundation
 import Observation
+import Synchronization
 
 /// Install progress for one model. Rendered by the model card.
 public enum InstallState: Sendable, Equatable {
@@ -31,10 +34,21 @@ public final class ModelDownloader {
     private var tasks: [String: Task<Void, Never>] = [:]
     private let store: ModelStore
     private let settings: AppSettings
+    private let session: URLSession
+    private let progressInterval: Duration
 
-    public init(store: ModelStore, settings: AppSettings) {
+    public convenience init(store: ModelStore, settings: AppSettings) {
+        self.init(store: store, settings: settings, session: .shared)
+    }
+
+    /// `session` / `progressInterval` are injectable for tests (a stubbed
+    /// `URLProtocol` session, a faster sampling rate).
+    init(store: ModelStore, settings: AppSettings, session: URLSession,
+         progressInterval: Duration = .milliseconds(100)) {
         self.store = store
         self.settings = settings
+        self.session = session
+        self.progressInterval = progressInterval
     }
 
     public func state(for spec: ModelSpec) -> InstallState {
@@ -64,7 +78,9 @@ public final class ModelDownloader {
         }
         states[spec.id] = .downloading(fraction: -1)
         let task = Task { @MainActor in
-            defer { self.tasks[spec.id] = nil }
+            // After cancel() the entry is already gone (and may belong to a
+            // newer download), so a cancelled task leaves it alone.
+            defer { if !Task.isCancelled { self.tasks[spec.id] = nil } }
             do {
                 switch source {
                 case let .huggingFace(repo, revision):
@@ -72,8 +88,11 @@ public final class ModelDownloader {
                 }
                 self.states[spec.id] = .installed
                 self.store.refresh()
-            } catch is CancellationError {
-                self.states[spec.id] = .notInstalled
+            } catch where Task.isCancelled || error is CancellationError {
+                // cancel() already set .notInstalled. URLSession reports a
+                // cancelled transfer as URLError(.cancelled), not
+                // CancellationError — don't surface that as a failure.
+                if !Task.isCancelled { self.states[spec.id] = .notInstalled }
             } catch {
                 self.states[spec.id] = .failed(Self.friendly(error))
             }
@@ -140,7 +159,7 @@ public final class ModelDownloader {
         // 1. List the repo tree.
         let treeURL = URL(string:
             "https://huggingface.co/api/models/\(repo)/tree/\(revision)?recursive=true")!
-        let (treeData, treeResp) = try await URLSession.shared.data(for: authorized(treeURL))
+        let (treeData, treeResp) = try await session.data(for: authorized(treeURL))
         guard let http = treeResp as? HTTPURLResponse else {
             throw DownloadError.message("No response from Hugging Face.")
         }
@@ -178,12 +197,33 @@ public final class ModelDownloader {
         // Remove the staging dir on cancel/failure (no-op after the success swap).
         defer { try? fm.removeItem(at: staging) }
 
+        // Progress = (bytes of finished files + bytes received of the current
+        // file) / tree total. Each file's contribution is capped at its listed
+        // size (a server reporting a different length can't push the bar past
+        // that file's share), and the published fraction never moves backwards.
         var downloaded: Int64 = 0
+        var lastFraction = 0.0
+        func publish(currentBytes: Int64) {
+            guard totalBytes > 0 else {
+                states[spec.id] = .downloading(fraction: -1)
+                return
+            }
+            let fraction = min(1, Double(downloaded + currentBytes) / Double(totalBytes))
+            guard fraction > lastFraction else { return }
+            lastFraction = fraction
+            states[spec.id] = .downloading(fraction: fraction)
+        }
+
         for file in files {
             try Task.checkCancellation()
             let fileURL = URL(string:
                 "https://huggingface.co/\(repo)/resolve/\(revision)/\(file.path)")!
-            let (tmp, resp) = try await URLSession.shared.download(for: authorized(fileURL))
+            let cap = file.size ?? 0
+            let (tmp, resp) = try await fetchFile(authorized(fileURL)) { received in
+                publish(currentBytes: min(received, cap))
+            }
+            // Delete our copy of the temp file however this iteration ends.
+            defer { try? fm.removeItem(at: tmp) }
             guard let fh = resp as? HTTPURLResponse, (200..<300).contains(fh.statusCode) else {
                 let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
                 throw DownloadError.message(
@@ -197,16 +237,51 @@ public final class ModelDownloader {
             if fm.fileExists(atPath: target.path) { try fm.removeItem(at: target) }
             try fm.moveItem(at: tmp, to: target)
 
-            downloaded += file.size ?? 0
-            states[spec.id] = totalBytes > 0
-                ? .downloading(fraction: Double(downloaded) / Double(totalBytes))
-                : .downloading(fraction: -1)
+            downloaded += cap
+            publish(currentBytes: 0)
         }
 
         // 3. Swap staging → final.
         states[spec.id] = .installing
         if fm.fileExists(atPath: dest.path) { try fm.removeItem(at: dest) }
         try fm.moveItem(at: staging, to: dest)
+    }
+
+    /// Download one URL to a temp file, calling `onProgress` on the main actor
+    /// with the bytes received so far — sampled every `progressInterval` while
+    /// the transfer runs (the async `download(for:)` API doesn't deliver
+    /// `didWriteData`, so the task's byte counter is polled instead). Redirects
+    /// and auth behave exactly as with `session.download(for:)`; cancelling the
+    /// calling task cancels the transfer.
+    private func fetchFile(
+        _ request: URLRequest,
+        onProgress: @escaping @MainActor (Int64) -> Void
+    ) async throws -> (URL, URLResponse) {
+        let tracker = TaskTracker()
+        let interval = progressInterval
+        let sampler = Task { @MainActor in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: interval)
+                if Task.isCancelled { break }
+                if let received = tracker.bytesReceived, received > 0 { onProgress(received) }
+            }
+        }
+        defer { sampler.cancel() }
+        return try await session.download(for: request, delegate: tracker)
+    }
+
+    /// Per-task delegate that only captures the task the async API creates, so
+    /// its byte counter can be sampled.
+    private final class TaskTracker: NSObject, URLSessionTaskDelegate, Sendable {
+        private let task = Mutex<URLSessionTask?>(nil)
+
+        func urlSession(_ session: URLSession, didCreateTask task: URLSessionTask) {
+            self.task.withLock { $0 = task }
+        }
+
+        var bytesReceived: Int64? {
+            task.withLock { $0?.countOfBytesReceived }
+        }
     }
 
     private enum DownloadError: Error { case message(String) }
