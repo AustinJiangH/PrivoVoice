@@ -12,7 +12,7 @@
 import Foundation
 
 public enum AppInfo {
-    public static let version = "0.3.2"
+    public static let version = "0.4.0"
     public static let name = "PrivoVoice"
 
     /// Bundle ids of the two flavors (must match `make-app.sh`).
