@@ -69,6 +69,12 @@ struct ModelCard: View {
             RatingBadge(label: "Speed", rating: spec.speed)
             RatingBadge(label: "Accuracy", rating: spec.accuracy)
             CapabilityBadge(
+                icon: spec.maxAudioSeconds == nil ? "infinity" : "timer",
+                text: spec.audioLimitText)
+                .help(spec.audioLimitHelp)
+                .accessibilityElement(children: .combine)
+                .accessibilityHint(spec.audioLimitHelp)
+            CapabilityBadge(
                 icon: "globe",
                 text: spec.languages.count == 1 ? spec.languages[0].displayName : "\(spec.languages.count) languages")
             CapabilityBadge(icon: "internaldrive", text: sizeText)

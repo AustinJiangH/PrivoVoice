@@ -186,6 +186,11 @@ private struct ModelCardBody: View {
                 .font(Typeface.callout)
                 .foregroundStyle(Theme.textMuted)
                 .fixedSize(horizontal: false, vertical: true)
+            Chip(text: spec.audioLimitText,
+                 systemImage: spec.maxAudioSeconds == nil ? "infinity" : "timer")
+                .help(spec.audioLimitHelp)
+                .accessibilityElement(children: .combine)
+                .accessibilityHint(spec.audioLimitHelp)
 
             Hairline()
             installRow
