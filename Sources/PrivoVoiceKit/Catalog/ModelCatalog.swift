@@ -113,6 +113,11 @@ private let qwen3Languages: [LanguageTag] = [
     "id", "vi", "th", "hi",
 ].map(LanguageTag.init)
 
+/// The 14 languages Cohere Transcribe 2 (Nano and 2.0) was trained on.
+private let cohere2Languages: [LanguageTag] = [
+    "ar", "de", "el", "en", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "vi", "zh",
+].map(LanguageTag.init)
+
 /// The catalog. Order = recommended default first (Nemotron: lowest-latency
 /// dictation).
 public enum ModelCatalog {
@@ -230,9 +235,10 @@ public enum ModelCatalog {
             summary: "Near-best accuracy at Parakeet size — lowercase, no punctuation (pair with auto-polish).",
             download: .huggingFace(repo: "\(hfOrg)/voixful-granite-speech-5.0-470m-turboctc", revision: "main")
         ),
-        // Cohere Transcribe is intentionally NOT listed: the upstream checkpoint
-        // is access-gated by CohereLabs, so we don't redistribute it. The engine
-        // backend still exists in the core for locally-imported assets.
+        // Cohere Transcribe (03-2026) is intentionally NOT listed: the upstream
+        // checkpoint is access-gated by CohereLabs, so we don't redistribute it.
+        // The engine backend still exists in the core for locally-imported
+        // assets. Cohere Transcribe 2 (below) is ungated Apache-2.0 and ships.
         ModelSpec(
             id: "canary-qwen-2.5b",
             displayName: "Canary-Qwen",
@@ -304,6 +310,42 @@ public enum ModelCatalog {
             maxAudioSeconds: 30,   // fixed 30 s audio window; longer audio is segmented
             summary: "Most accurate multilingual model we ship; slower passes, better for longer dictation.",
             download: .huggingFace(repo: "\(hfOrg)/voixful-qwen3-asr-1.7b", revision: "main")
+        ),
+        ModelSpec(
+            id: "cohere-transcribe-2.0-nano",
+            displayName: "Cohere Transcribe 2 Nano",
+            backend: .cohere2,
+            upstreamRepo: "CohereLabs/cohere-transcribe-2.0-nano",
+            assetName: "cohere-transcribe-2.0-nano-palette8.aimodel",
+            parameters: "0.45 B",
+            approxSizeMB: 429,   // measured palette8 .aimodel on disk; peak memory ~0.94 GB
+            languages: cohere2Languages,
+            streaming: false,
+            speed: .good,   // ~0.22 s per pass on a 5.5 s clip
+            accuracy: .good,
+            weightsLicense: "Apache-2.0",
+            werLeaderboard: 5.77,
+            maxAudioSeconds: 35,   // largest exported window; longer audio is segmented
+            summary: "Small, quick and punctuated in 14 languages. Can detect the language on its own.",
+            download: .huggingFace(repo: "\(hfOrg)/voixful-cohere-transcribe-2.0-nano", revision: "main")
+        ),
+        ModelSpec(
+            id: "cohere-transcribe-2.0",
+            displayName: "Cohere Transcribe 2",
+            backend: .cohere2,
+            upstreamRepo: "CohereLabs/cohere-transcribe-2.0",
+            assetName: "cohere-transcribe-2.0-palette8.aimodel",
+            parameters: "2 B",
+            approxSizeMB: 2050,   // measured palette8 .aimodel on disk; peak memory ~4.3 GB
+            languages: cohere2Languages,
+            streaming: false,
+            speed: .good,   // ~0.41 s per pass on a 5.5 s clip
+            accuracy: .excellent,
+            weightsLicense: "Apache-2.0",
+            werLeaderboard: 4.97,
+            maxAudioSeconds: 35,   // largest exported window; longer audio is segmented
+            summary: "High accuracy in 14 languages, punctuated. Can detect the language on its own.",
+            download: .huggingFace(repo: "\(hfOrg)/voixful-cohere-transcribe-2.0", revision: "main")
         ),
         // Whisper — the four middle-to-best checkpoints by WER. English-only here:
         // the engine's WhisperEngine.supportedLocales is en-US, and non-English is
