@@ -114,7 +114,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/AustinJiangH/voixful.git",
       "state" : {
-        "revision" : "ece101fbd977a3561c0ebb9ee692f828d88c5fc8",
+        "revision" : "d6924be215be96768699ec9fa220cd9c422f6bb1",
         "version" : "0.5.0"
       }
     },
