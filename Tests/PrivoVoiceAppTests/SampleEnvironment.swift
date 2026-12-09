@@ -33,10 +33,12 @@ enum SampleEnvironment {
     /// - Parameters:
     ///   - withUsage: seed ~2 weeks of dictations (else an empty Dashboard).
     ///   - onboarding: leave onboarding incomplete so `RootView` shows it.
+    ///   - selectedModel: the model in use (must be one of `installedModelIDs`).
     static func make(
         selection: SidebarItem,
         withUsage: Bool = true,
-        onboarding: Bool = false
+        onboarding: Bool = false,
+        selectedModel: String = selectedModelID
     ) throws -> AppEnvironment {
         let root = FileManager.default.temporaryDirectory
             .appending(path: "privovoice-snapshots-\(UUID().uuidString)", directoryHint: .isDirectory)
@@ -45,7 +47,7 @@ enum SampleEnvironment {
 
         let settings = AppSettings(storeURL: root.appending(path: "settings.json"))
         settings.modelsDirectory = models
-        settings.selectedModelID = selectedModelID
+        settings.selectedModelID = selectedModel
         settings.hasCompletedOnboarding = !onboarding
         settings.localeIdentifier = "en-US"
 
