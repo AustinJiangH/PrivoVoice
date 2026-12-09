@@ -1,5 +1,5 @@
 {
-  "originHash" : "2d1a767769265b3f76d8cb05ce0172d03ba640adb3b13116cbfe32f4aa9a2f8f",
+  "originHash" : "96992a37d01c7a1c9651cc97a22f57ae0288dbc2da5b48ea3284898aafa394d9",
   "pins" : [
     {
       "identity" : "eventsource",
@@ -114,7 +114,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/AustinJiangH/voixful.git",
       "state" : {
-        "revision" : "6fb41ddb13a1cdbfe068b09df719baa9bdc90856"
+        "revision" : "2b0d806307970b0d260bc2abdb160559d9cc739c",
+        "version" : "0.6.0"
       }
     },
     {
