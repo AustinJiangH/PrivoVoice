@@ -21,7 +21,7 @@ struct KeyComboBadges: View {
                     if index > 0 {
                         Text("+")
                             .font(.caption2.weight(.semibold))
-                            .foregroundStyle(.tertiary)
+                            .foregroundStyle(Theme.iconIdle)
                     }
                     KeyCap(text: token, muted: false)
                 }
@@ -38,16 +38,16 @@ struct KeyCap: View {
 
     var body: some View {
         Text(text)
-            .font(.caption.monospaced().weight(.medium))
-            .foregroundStyle(muted ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
+            .font(Typeface.mono.weight(.medium))
+            .foregroundStyle(muted ? Theme.textMuted : Theme.text)
             .padding(.horizontal, 7)
             .padding(.vertical, 3)
             .background(
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .fill(.quaternary)
+                RoundedRectangle(cornerRadius: Theme.Radius.xs, style: .continuous)
+                    .fill(Theme.surface)
                     .overlay(
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .strokeBorder(Color.secondary.opacity(0.22), lineWidth: 1)))
+                        RoundedRectangle(cornerRadius: Theme.Radius.xs, style: .continuous)
+                            .strokeBorder(Theme.border, lineWidth: Theme.hairline)))
     }
 }
 

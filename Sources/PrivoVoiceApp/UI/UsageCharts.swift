@@ -18,41 +18,51 @@ struct ChartCard<Content: View>: View {
     @ViewBuilder var content: Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 8) {
+        VStack(alignment: .leading, spacing: Theme.Space.md) {
+            HStack(spacing: Theme.Space.sm) {
                 Image(systemName: systemImage)
-                    .foregroundStyle(AppTheme.accent)
+                    .foregroundStyle(Theme.iconIdle)
+                    .accessibilityHidden(true)
                 Text(title)
-                    .font(.headline)
+                    .font(Typeface.cardTitle)
+                    .foregroundStyle(Theme.text)
             }
             if isEmpty {
                 emptyState
             } else {
                 content
                     .frame(height: 180)
+                    .chartTheme()
             }
         }
-        .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(.quaternary.opacity(0.5)))
+        .card()
     }
 
     private var emptyState: some View {
         VStack(spacing: 6) {
             Image(systemName: "chart.bar.xaxis")
                 .font(.title)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.iconIdle)
             Text("No data yet")
                 .font(.subheadline.weight(.medium))
+                .foregroundStyle(Theme.text)
             Text(subtitle)
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .font(Typeface.caption)
+                .foregroundStyle(Theme.textMuted)
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
         .frame(height: 180)
+    }
+}
+
+extension View {
+    /// Muted axis labels, in the theme's caption size.
+    fileprivate func chartTheme() -> some View {
+        self
+            .font(Typeface.caption)
+            .foregroundStyle(Theme.textMuted)
     }
 }
 
@@ -73,18 +83,18 @@ struct UsageByDayChart: View {
                 BarMark(
                     x: .value("Day", bucket.day, unit: .day),
                     y: .value("Minutes", bucket.seconds / 60))
-                .foregroundStyle(AppTheme.meterIn)
+                .foregroundStyle(Theme.chart1)
                 .cornerRadius(3)
             }
             .chartXAxis {
                 AxisMarks(values: .stride(by: .day, count: 2)) { _ in
-                    AxisGridLine()
+                    AxisGridLine().foregroundStyle(Theme.border)
                     AxisValueLabel(format: .dateTime.month(.abbreviated).day())
                 }
             }
             .chartYAxis {
                 AxisMarks { value in
-                    AxisGridLine()
+                    AxisGridLine().foregroundStyle(Theme.border)
                     AxisValueLabel {
                         if let m = value.as(Double.self) {
                             Text("\(Int(m))m")
@@ -113,13 +123,13 @@ struct WhenYouDictateChart: View {
                 BarMark(
                     x: .value("Hour", bucket.hour),
                     y: .value("Dictations", bucket.count))
-                .foregroundStyle(AppTheme.meterOut)
+                .foregroundStyle(Theme.chart3)
                 .cornerRadius(2)
             }
             .chartXScale(domain: -0.5...23.5)
             .chartXAxis {
                 AxisMarks(values: [0, 6, 12, 18, 23]) { value in
-                    AxisGridLine()
+                    AxisGridLine().foregroundStyle(Theme.border)
                     AxisValueLabel {
                         if let h = value.as(Int.self) {
                             Text(Self.hourLabel(h))
@@ -156,12 +166,12 @@ struct ByModelChart: View {
                 BarMark(
                     x: .value("Minutes", bucket.seconds / 60),
                     y: .value("Model", bucket.displayName))
-                .foregroundStyle(AppTheme.meterHot)
+                .foregroundStyle(Theme.chart4)
                 .cornerRadius(3)
             }
             .chartXAxis {
                 AxisMarks { value in
-                    AxisGridLine()
+                    AxisGridLine().foregroundStyle(Theme.border)
                     AxisValueLabel {
                         if let m = value.as(Double.self) {
                             Text("\(Int(m))m")

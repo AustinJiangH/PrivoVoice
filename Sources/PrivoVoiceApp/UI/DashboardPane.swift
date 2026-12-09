@@ -31,7 +31,10 @@ struct DashboardPane: View {
         @Bindable var settings = env.settings
 
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: Theme.Space.lg) {
+                PageHeader("Dashboard")
+                    .padding(.bottom, Theme.Space.xs)
+
                 // The playful equivalences — a beloved feature, and the delightful
                 // centerpiece of the page: what you've dictated, made tangible,
                 // BEFORE any raw numbers.
@@ -39,13 +42,13 @@ struct DashboardPane: View {
 
                 // Then the hard numbers: the two totals, 50/50, as the anchor of
                 // the stats block below the playful hero.
-                HStack(spacing: 14) {
+                HStack(spacing: Theme.Space.md) {
                     BigStatCard(
-                        icon: "clock.fill", tint: AppTheme.meterIn,
+                        icon: "clock", tint: Theme.chart1,
                         value: Self.durationText(stats.totalSeconds),
                         label: "Dictated")
                     BigStatCard(
-                        icon: "text.word.spacing", tint: AppTheme.meterOut,
+                        icon: "text.word.spacing", tint: Theme.chart3,
                         value: Self.countText(stats.totalWords),
                         label: stats.totalWords == 1 ? "Word" : "Words")
                 }
@@ -53,14 +56,14 @@ struct DashboardPane: View {
                 // Supporting hard numbers — the ones the two hero cards don't
                 // already show, so nothing is repeated: total dictations, and the
                 // average length + words per dictation.
-                HStack(spacing: 14) {
-                    StatCard(icon: "waveform", tint: AppTheme.meterHot,
+                HStack(spacing: Theme.Space.md) {
+                    StatCard(icon: "waveform", tint: Theme.chart4,
                              value: Self.countText(stats.totalSessions),
                              label: stats.totalSessions == 1 ? "Dictation" : "Dictations")
-                    StatCard(icon: "gauge.with.needle", tint: AppTheme.meterIn,
+                    StatCard(icon: "gauge.with.needle", tint: Theme.chart2,
                              value: Self.durationText(avgSeconds),
                              label: "Avg length")
-                    StatCard(icon: "text.word.spacing", tint: AppTheme.meterOut,
+                    StatCard(icon: "text.word.spacing", tint: Theme.chart5,
                              value: Self.countText(avgWords),
                              label: "Avg words")
                 }
@@ -75,11 +78,13 @@ struct DashboardPane: View {
                         stats.reset()
                         log.reset()
                     }
-                    .controlSize(.small)
+                    .buttonStyle(.themed(.destructive, size: .small))
                     .padding(.top, 2)
                 }
             }
-            .padding(22)
+            .padding(.horizontal, Theme.Space.page)
+            .padding(.top, Theme.Space.sm)
+            .padding(.bottom, Theme.Space.page)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .navigationTitle("Dashboard")
@@ -91,22 +96,21 @@ struct DashboardPane: View {
     private var equivalenceHero: some View {
         let equivalent = UsageEquivalents.forDuration(seconds: stats.totalSeconds)
         let words = UsageEquivalents.forWords(stats.totalWords)
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: Theme.Space.md) {
             if let e = equivalent {
                 Text(e.emoji)
-                    .font(.system(size: 64))
-                    .shadow(color: AppTheme.accent.opacity(0.25), radius: 10, y: 3)
+                    .font(.system(size: 56))
                 VStack(alignment: .leading, spacing: 6) {
                     Text("You've dictated")
-                        .font(.system(.title3, design: .rounded).weight(.medium))
-                        .foregroundStyle(.secondary)
+                        .font(.title3.weight(.medium))
+                        .foregroundStyle(Theme.textMuted)
                     Text(e.phrase)   // already includes the anchor name
-                        .font(.system(size: 38, weight: .heavy, design: .rounded))
-                        .foregroundStyle(AppTheme.accent)
+                        .font(Typeface.display)
+                        .foregroundStyle(Theme.text)
                         .fixedSize(horizontal: false, vertical: true)
                     Text("— that's \(Self.durationText(stats.totalSeconds)) of speech turned into text, entirely on your Mac.")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
+                        .font(Typeface.callout)
+                        .foregroundStyle(Theme.textMuted)
                         .padding(.top, 2)
                 }
 
@@ -115,45 +119,37 @@ struct DashboardPane: View {
                 if let w = words {
                     HStack(spacing: 10) {
                         Text(w.emoji)
-                            .font(.system(size: 26))
+                            .font(.system(size: 22))
                         Text(Self.wordsLine(phrase: w.phrase))
                     }
-                    .font(.system(.body, design: .rounded))
-                    .foregroundStyle(.primary)
+                    .font(Typeface.body)
+                    .foregroundStyle(Theme.textOnFill)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 10)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .fill(.background.opacity(0.35)))
+                    .background(Theme.fillSecondary,
+                                in: RoundedRectangle(cornerRadius: Theme.Radius.md, style: .continuous))
                 }
             } else {
-                Text("🎙️").font(.system(size: 64))
+                Text("🎙️").font(.system(size: 56))
                 Text("Nothing dictated yet")
-                    .font(.system(size: 30, weight: .heavy, design: .rounded))
+                    .font(Typeface.display)
+                    .foregroundStyle(Theme.text)
                 Text("Hold your push-to-talk shortcut and speak. Your totals — and a fun comparison — show up here.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .font(Typeface.callout)
+                    .foregroundStyle(Theme.textMuted)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(26)
-        .background(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(LinearGradient(
-                    colors: [AppTheme.accent.opacity(0.22), AppTheme.accent.opacity(0.05)],
-                    startPoint: .topLeading, endPoint: .bottomTrailing))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 20, style: .continuous)
-                        .strokeBorder(AppTheme.accent.opacity(0.18), lineWidth: 1)))
+        .card(padding: Theme.Space.xxl, radius: Theme.Radius.xl)
     }
 
     // MARK: Charts
 
     private var chartsSection: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: Theme.Space.md) {
             UsageByDayChart(buckets: log.dailyTotals(days: Self.chartDays))
-            HStack(alignment: .top, spacing: 14) {
+            HStack(alignment: .top, spacing: Theme.Space.md) {
                 WhenYouDictateChart(buckets: log.hourlyDistribution())
                 ByModelChart(buckets: log.modelTotals())
             }
@@ -163,33 +159,34 @@ struct DashboardPane: View {
     // MARK: Telemetry opt-in
 
     private func telemetrySection(isOn: Binding<Bool>) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Toggle(isOn: isOn) {
-                Text("Share anonymous usage stats")
-                    .font(.headline)
+        SettingsGroup {
+            SettingsRow("Share anonymous usage stats") {
+                Toggle("Share anonymous usage stats", isOn: isOn)
+                    .toggleStyle(.switch)
+                    .labelsHidden()
+                    .controlSize(.small)
             }
-            Text("PrivoVoice is private by default — this is **off**, and nothing is ever sent unless you turn it on. "
-                 + "When enabled, only anonymous **counts** (words, seconds, dictations) and **device info** "
-                 + "(OS version, app version, model) leave your Mac. Your transcripts and audio never do. "
-                 + "Turn it off any time, and it stays off — the Dashboard above keeps working either way.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            SettingsBlock(isNote: true) {
+                // LocalizedStringKey so the **bold** markdown renders (a
+                // concatenated String is shown verbatim).
+                Text(LocalizedStringKey("PrivoVoice is private by default — this is **off**, and nothing is ever sent unless you turn it on. "
+                     + "When enabled, only anonymous **counts** (words, seconds, dictations) and **device info** "
+                     + "(OS version, app version, model) leave your Mac. Your transcripts and audio never do. "
+                     + "Turn it off any time, and it stays off — the Dashboard above keeps working either way."))
+                    .font(Typeface.caption)
+                    .foregroundStyle(Theme.textMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(.quaternary.opacity(0.5)))
     }
 
-    /// The words-equivalence companion line with the phrase accented and bold,
-    /// built as an `AttributedString` so only the phrase carries the emphasis.
+    /// The words-equivalence companion line with the phrase in bold, built as
+    /// an `AttributedString` so only the phrase carries the emphasis.
     static func wordsLine(phrase: String) -> AttributedString {
         var line = AttributedString("That's ")
         var accented = AttributedString(phrase)
-        accented.foregroundColor = AppTheme.accent
-        accented.font = .system(.body, design: .rounded).weight(.bold)
+        accented.foregroundColor = Theme.text
+        accented.font = Typeface.body.weight(.semibold)
         line += accented
         line += AttributedString(" worth of words.")
         return line
@@ -212,8 +209,8 @@ struct DashboardPane: View {
     }
 }
 
-/// A large hero metric tile — half the width, tinted, the visual anchor of the
-/// Dashboard.
+/// A large hero metric tile — half the width, the visual anchor of the
+/// Dashboard's numbers.
 private struct BigStatCard: View {
     let icon: String
     let tint: Color
@@ -221,25 +218,22 @@ private struct BigStatCard: View {
     let label: String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Image(systemName: icon)
-                .font(.title)
-                .foregroundStyle(tint)
-            Text(value)
-                .font(.system(size: 44, weight: .bold, design: .rounded))
-                .lineLimit(1)
-                .minimumScaleFactor(0.4)
-            Text(label)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: Theme.Space.md) {
+            IconTile(systemImage: icon, tint: tint, background: tint.opacity(0.12), side: 34)
+            VStack(alignment: .leading, spacing: Theme.Space.xxs) {
+                Text(value)
+                    .font(Typeface.statLarge)
+                    .foregroundStyle(Theme.text)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.4)
+                Text(label)
+                    .font(Typeface.callout)
+                    .foregroundStyle(Theme.textMuted)
+            }
         }
-        .frame(maxWidth: .infinity, minHeight: 128, alignment: .leading)
-        .padding(20)
-        .background(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(LinearGradient(
-                    colors: [tint.opacity(0.20), tint.opacity(0.06)],
-                    startPoint: .topLeading, endPoint: .bottomTrailing)))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card(padding: Theme.Space.xl)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -251,22 +245,22 @@ private struct StatCard: View {
     let label: String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Image(systemName: icon)
-                .font(.title2)
-                .foregroundStyle(tint)
-            Text(value)
-                .font(.system(size: 26, weight: .semibold, design: .rounded))
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-            Text(label)
-                .font(.caption)
-                .foregroundStyle(.secondary)
+        HStack(alignment: .center, spacing: Theme.Space.md) {
+            IconTile(systemImage: icon, tint: tint, background: tint.opacity(0.12), side: 30)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(value)
+                    .font(Typeface.statSmall)
+                    .foregroundStyle(Theme.text)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                Text(label)
+                    .font(Typeface.caption)
+                    .foregroundStyle(Theme.textMuted)
+            }
+            Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(.quaternary.opacity(0.5)))
+        .card(padding: Theme.Space.lg)
+        .accessibilityElement(children: .combine)
     }
 }

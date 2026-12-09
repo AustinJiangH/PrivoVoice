@@ -100,6 +100,17 @@ let package = Package(
             ]
         ),
 
+        // MARK: App UI tests — theme contrast checks + an opt-in offscreen
+        // snapshot harness (`PRIVOVOICE_SNAPSHOT_DIR=… swift test --filter
+        // PrivoVoiceAppTests`). Imports the app target; never starts the engine.
+        .testTarget(
+            name: "PrivoVoiceAppTests",
+            dependencies: [
+                "PrivoVoiceApp", "PrivoVoiceKit",
+                .product(name: "VoixfulEngine", package: "Voixful"),
+            ]
+        ),
+
         // MARK: Kit unit tests (headless smoke coverage)
         .testTarget(
             name: "PrivoVoiceKitTests",

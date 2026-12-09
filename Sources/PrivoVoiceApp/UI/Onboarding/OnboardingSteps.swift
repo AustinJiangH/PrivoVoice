@@ -48,13 +48,10 @@ private struct FeatureRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
-            Image(systemName: systemImage)
-                .font(.title3)
-                .foregroundStyle(AppTheme.accent)
-                .frame(width: 28)
+            IconTile(systemImage: systemImage, side: 32)
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.system(.headline, design: .rounded))
-                Text(detail).font(.callout).foregroundStyle(.secondary)
+                Text(title).font(Typeface.cardTitle).foregroundStyle(Theme.text)
+                Text(detail).font(Typeface.callout).foregroundStyle(Theme.textMuted)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
@@ -96,8 +93,8 @@ struct UseCaseStep: View {
                 if let id = selectedID,
                    let model = UseCaseCatalog.profile(id: id)?.recommendedModel(for: languageCode) {
                     Label("Recommended: \(model.displayName)", systemImage: "checkmark.seal.fill")
-                        .font(.system(.callout, design: .rounded).weight(.medium))
-                        .foregroundStyle(AppTheme.accent)
+                        .font(Typeface.callout.weight(.medium))
+                        .foregroundStyle(Theme.accentText)
                         .padding(.top, 4)
                         .transition(.opacity)
                 }
@@ -115,31 +112,21 @@ private struct UseCaseCard: View {
     var body: some View {
         Button(action: onTap) {
             HStack(spacing: 14) {
-                Image(systemName: profile.systemImage)
-                    .font(.title2)
-                    .foregroundStyle(isSelected ? AnyShapeStyle(AppTheme.accent) : AnyShapeStyle(.secondary))
-                    .frame(width: 34)
+                IconTile(systemImage: profile.systemImage, side: 34)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(profile.title).font(.system(.headline, design: .rounded))
-                    Text(profile.tagline).font(.callout).foregroundStyle(.secondary)
+                    Text(profile.title).font(Typeface.cardTitle).foregroundStyle(Theme.text)
+                    Text(profile.tagline).font(Typeface.callout).foregroundStyle(Theme.textMuted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 8)
                 Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
                     .font(.title3)
-                    .foregroundStyle(isSelected ? AnyShapeStyle(AppTheme.accent) : AnyShapeStyle(.tertiary))
+                    .foregroundStyle(isSelected ? Theme.accent : Theme.iconIdle)
             }
-            .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: 14)
-                    .fill(.regularMaterial)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 14)
-                            .strokeBorder(
-                                isSelected ? AppTheme.accent : Color.secondary.opacity(0.18),
-                                lineWidth: isSelected ? 2 : 1)))
-            .contentShape(RoundedRectangle(cornerRadius: 14))
+            .card(padding: 14, stroke: isSelected ? Theme.accent : Theme.border,
+                  lineWidth: isSelected ? 1.5 : Theme.hairline)
+            .contentShape(RoundedRectangle(cornerRadius: Theme.Radius.lg))
         }
         .buttonStyle(.plain)
     }
@@ -172,8 +159,8 @@ struct ModelStep: View {
             } else {
                 Text("No use case selected — no problem. Head to the Models tab whenever "
                      + "you're ready and pick the one that fits.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .font(Typeface.callout)
+                    .foregroundStyle(Theme.textMuted)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 12)
             }
@@ -189,27 +176,27 @@ private struct ModelCardBody: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
-                Text(spec.displayName).font(.system(.title3, design: .rounded).weight(.semibold))
+                Text(spec.displayName).font(Typeface.sectionTitle).foregroundStyle(Theme.text)
                 Spacer()
                 Text(Self.sizeLabel(spec.approxSizeMB))
-                    .font(.callout.monospacedDigit())
-                    .foregroundStyle(.secondary)
+                    .font(Typeface.callout.monospacedDigit())
+                    .foregroundStyle(Theme.textMuted)
             }
             Text(spec.summary)
-                .font(.callout)
-                .foregroundStyle(.secondary)
+                .font(Typeface.callout)
+                .foregroundStyle(Theme.textMuted)
                 .fixedSize(horizontal: false, vertical: true)
+            Chip(text: spec.audioLimitText,
+                 systemImage: spec.maxAudioSeconds == nil ? "infinity" : "timer")
+                .help(spec.audioLimitHelp)
+                .accessibilityElement(children: .combine)
+                .accessibilityHint(spec.audioLimitHelp)
 
-            Divider()
+            Hairline()
             installRow
         }
-        .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: 16)
-                .fill(.regularMaterial)
-                .overlay(RoundedRectangle(cornerRadius: 16)
-                    .strokeBorder(Color.secondary.opacity(0.18), lineWidth: 1)))
+        .card()
         .padding(.horizontal, 4)
     }
 
@@ -218,35 +205,36 @@ private struct ModelCardBody: View {
         switch state {
         case .installed:
             Label("Ready", systemImage: "checkmark.seal.fill")
-                .font(.system(.headline, design: .rounded))
-                .foregroundStyle(AppTheme.positive)
+                .font(Typeface.cardTitle)
+                .foregroundStyle(Theme.accentText)
 
         case .downloading(let fraction):
             VStack(alignment: .leading, spacing: 6) {
                 if fraction >= 0 {
-                    ProgressView(value: min(max(fraction, 0), 1))
+                    ThemedProgressBar(value: min(max(fraction, 0), 1))
+                        .accessibilityLabel("Downloading")
                     Text("Downloading… \(Int((min(max(fraction, 0), 1)) * 100))%")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(Typeface.metric).foregroundStyle(Theme.textMuted)
                 } else {
                     ProgressView().controlSize(.small)
-                    Text("Downloading…").font(.caption).foregroundStyle(.secondary)
+                    Text("Downloading…").font(Typeface.caption).foregroundStyle(Theme.textMuted)
                 }
             }
 
         case .installing:
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
-                Text("Installing…").font(.caption).foregroundStyle(.secondary)
+                Text("Installing…").font(Typeface.caption).foregroundStyle(Theme.textMuted)
             }
 
         case .failed(let message):
             VStack(alignment: .leading, spacing: 8) {
                 Label(message, systemImage: "exclamationmark.triangle")
-                    .font(.caption)
-                    .foregroundStyle(AppTheme.warningText)
+                    .font(Typeface.caption)
+                    .foregroundStyle(Tone.warning.ink)
                     .fixedSize(horizontal: false, vertical: true)
                 Button("Try again", action: onDownload)
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.themed(.secondary))
             }
 
         case .notInstalled:
@@ -255,8 +243,7 @@ private struct ModelCardBody: View {
             } label: {
                 Label("Download", systemImage: "arrow.down.circle")
             }
-            .buttonStyle(.borderedProminent)
-            .tint(AppTheme.accent)
+            .buttonStyle(.themed(.primary))
         }
     }
 
@@ -291,7 +278,7 @@ struct HotkeyStep: View {
                     .frame(maxWidth: 320)
 
                 HStack(spacing: 8) {
-                    Text("Presets:").font(.caption).foregroundStyle(.secondary)
+                    Text("Presets:").font(Typeface.caption).foregroundStyle(Theme.textMuted)
                     presetButton("fn", KeyCombo(keyCode: nil, modifiers: [.function]))
                     presetButton("⌥Space", KeyCombo(keyCode: 49, keyLabel: "Space", modifiers: [.option]))
                     presetButton("F5", KeyCombo(keyCode: 96, keyLabel: "F5", modifiers: []))
@@ -299,8 +286,8 @@ struct HotkeyStep: View {
 
                 Text("Any key or chord works — including `fn` on its own. The trigger is "
                      + "consumed while held, so it never types.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(Typeface.caption)
+                    .foregroundStyle(Theme.textMuted)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 16)
             }
@@ -309,8 +296,7 @@ struct HotkeyStep: View {
 
     private func presetButton(_ title: String, _ combo: KeyCombo) -> some View {
         Button(title) { hotkey = combo }
-            .buttonStyle(.bordered)
-            .font(.caption)
+            .buttonStyle(.themed(.secondary, size: .small))
     }
 }
 
@@ -357,12 +343,14 @@ private struct OptionToggle: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Toggle(isOn: $isOn) {
-                Text(title).font(.system(.headline, design: .rounded))
+                Text(title).font(Typeface.cardTitle).foregroundStyle(Theme.text)
             }
-            .tint(AppTheme.accent)
-            Text(detail).font(.callout).foregroundStyle(.secondary)
+            .tint(Theme.accent)
+            Text(detail).font(Typeface.callout).foregroundStyle(Theme.textMuted)
                 .fixedSize(horizontal: false, vertical: true)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
     }
 }
 
@@ -371,7 +359,7 @@ private struct OptionToggle: View {
 struct FormattingStep: View {
     /// Whether the user has already opted in (mirrors `settings.formatFinalTranscript`).
     var enabled: Bool
-    /// Live install state of the cleanup model (mirrors `FormatterStore.shared.phase`).
+    /// Live install state of the cleanup model (mirrors `env.formatter.phase`).
     var phase: FormatterStore.Phase
     var modelName: String
     var sizeDescription: String
@@ -393,16 +381,17 @@ struct FormattingStep: View {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 10) {
                     Text(modelName)
-                        .font(.system(.title3, design: .rounded).weight(.semibold))
+                        .font(Typeface.sectionTitle)
+                        .foregroundStyle(Theme.text)
                     Spacer()
                     Text(sizeDescription)
-                        .font(.callout.monospacedDigit())
-                        .foregroundStyle(.secondary)
+                        .font(Typeface.callout.monospacedDigit())
+                        .foregroundStyle(Theme.textMuted)
                 }
                 Text("Fixes punctuation, capitalization, and obvious mis-hearings — "
                      + "all on your Mac, nothing uploaded.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .font(Typeface.callout)
+                    .foregroundStyle(Theme.textMuted)
                     .fixedSize(horizontal: false, vertical: true)
 
                 tradeoffRow(systemImage: "clock",
@@ -410,7 +399,7 @@ struct FormattingStep: View {
                 tradeoffRow(systemImage: "arrow.down.circle",
                             text: "One-time \(sizeDescription) model download.")
 
-                Divider()
+                Hairline()
 
                 if enabled {
                     enabledStatus
@@ -421,17 +410,11 @@ struct FormattingStep: View {
                     } label: {
                         Label("Turn on & download", systemImage: "arrow.down.circle")
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(AppTheme.accent)
+                    .buttonStyle(.themed(.primary))
                 }
             }
-            .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: 16)
-                    .fill(.regularMaterial)
-                    .overlay(RoundedRectangle(cornerRadius: 16)
-                        .strokeBorder(Color.secondary.opacity(0.18), lineWidth: 1)))
+            .card()
             .padding(.horizontal, 4)
             .animation(.smooth, value: enabled)
             .animation(.smooth, value: phase)
@@ -446,30 +429,31 @@ struct FormattingStep: View {
         case .downloading(let fraction):
             VStack(alignment: .leading, spacing: 6) {
                 Label("On — downloading the model", systemImage: "arrow.down.circle")
-                    .font(.system(.headline, design: .rounded))
-                    .foregroundStyle(AppTheme.accent)
-                ProgressView(value: min(max(fraction, 0), 1))
+                    .font(Typeface.cardTitle)
+                    .foregroundStyle(Theme.text)
+                ThemedProgressBar(value: min(max(fraction, 0), 1))
+                    .accessibilityLabel("Downloading")
                 Text("\(Int(min(max(fraction, 0), 1) * 100))% — dictation works normally "
                      + "in the meantime; you'll get raw transcripts until it's ready.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(Typeface.caption)
+                    .foregroundStyle(Theme.textMuted)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
         case .installed:
             Label("On — the model is ready", systemImage: "checkmark.seal.fill")
-                .font(.system(.headline, design: .rounded))
-                .foregroundStyle(AppTheme.positive)
+                .font(Typeface.cardTitle)
+                .foregroundStyle(Theme.accentText)
 
         case .failed(let message):
             VStack(alignment: .leading, spacing: 6) {
                 Label(message, systemImage: "exclamationmark.triangle")
-                    .font(.caption)
-                    .foregroundStyle(AppTheme.warningText)
+                    .font(Typeface.caption)
+                    .foregroundStyle(Tone.warning.ink)
                     .fixedSize(horizontal: false, vertical: true)
                 Text("You can retry the download anytime in Settings.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(Typeface.caption)
+                    .foregroundStyle(Theme.textMuted)
             }
 
         case .notInstalled:
@@ -478,10 +462,10 @@ struct FormattingStep: View {
             // (`download()` is idempotent, so a stray tap is harmless).
             VStack(alignment: .leading, spacing: 6) {
                 Label("The download didn't finish.", systemImage: "exclamationmark.triangle")
-                    .font(.caption)
-                    .foregroundStyle(AppTheme.warningText)
+                    .font(Typeface.caption)
+                    .foregroundStyle(Tone.warning.ink)
                 Button("Resume download", action: onEnable)
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.themed(.secondary))
             }
         }
     }
@@ -490,11 +474,11 @@ struct FormattingStep: View {
         HStack(alignment: .top, spacing: 8) {
             Image(systemName: systemImage)
                 .font(.callout)
-                .foregroundStyle(AppTheme.warningText)
+                .foregroundStyle(Theme.iconIdle)
                 .frame(width: 20)
             Text(text)
-                .font(.callout)
-                .foregroundStyle(.secondary)
+                .font(Typeface.callout)
+                .foregroundStyle(Theme.textMuted)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -527,21 +511,20 @@ struct TryItStep: View {
                 if !lastTranscript.isEmpty {
                     VStack(spacing: 8) {
                         Label("Nice — you're all set!", systemImage: "checkmark.circle.fill")
-                            .font(.system(.headline, design: .rounded))
-                            .foregroundStyle(AppTheme.positive)
+                            .font(Typeface.cardTitle)
+                            .foregroundStyle(Tone.success.ink)
                         Text("\u{201C}\(lastTranscript)\u{201D}")
-                            .font(.callout)
+                            .font(Typeface.callout)
                             .italic()
                             .multilineTextAlignment(.center)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Theme.text)
                             .textSelection(.enabled)
                             .lineLimit(4)
                     }
                     .padding(14)
                     .frame(maxWidth: .infinity)
-                    .background(
-                        RoundedRectangle(cornerRadius: 14)
-                            .fill(AppTheme.positive.opacity(0.12)))
+                    .background(Tone.success.fill,
+                                in: RoundedRectangle(cornerRadius: Theme.Radius.lg, style: .continuous))
                     .transition(.opacity.combined(with: .scale(scale: 0.96)))
                 }
 
@@ -553,8 +536,8 @@ struct TryItStep: View {
                     } icon: {
                         Image(systemName: "exclamationmark.triangle.fill")
                     }
-                    .font(.caption)
-                    .foregroundStyle(AppTheme.warningText)
+                    .font(Typeface.caption)
+                    .foregroundStyle(Tone.warning.ink)
                     .multilineTextAlignment(.leading)
                     .padding(.horizontal, 12)
                 }
@@ -566,13 +549,15 @@ struct TryItStep: View {
 
     private var phaseIndicator: some View {
         HStack(spacing: 10) {
-            Circle().fill(phase.statusColor).frame(width: 12, height: 12)
+            StatusDot(color: phase.statusColor, size: 10)
             Text(phaseLabel)
-                .font(.system(.title3, design: .rounded).weight(.medium))
+                .font(.title3.weight(.medium))
+                .foregroundStyle(Theme.text)
         }
         .padding(.vertical, 14)
         .padding(.horizontal, 22)
-        .background(Capsule().fill(.regularMaterial))
+        .background(Theme.surface, in: Capsule(style: .circular))
+        .overlay(Capsule(style: .circular).strokeBorder(Theme.border, lineWidth: Theme.hairline))
     }
 
     private var phaseLabel: String {

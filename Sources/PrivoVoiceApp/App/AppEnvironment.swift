@@ -18,6 +18,9 @@ final class AppEnvironment {
     let appState: AppState
     let dictation: DictationController
     let telemetry: Telemetry
+    /// The transcript-formatter store. Always `FormatterStore.shared` in the
+    /// app; injectable so offscreen snapshots never touch the real folder.
+    let formatter: FormatterStore
     let route = Router()
 
     private init() {
@@ -35,6 +38,7 @@ final class AppEnvironment {
         // Usage totals for the Dashboard (local) + opt-in reporting (off by default).
         let telemetry = Telemetry(settings: settings)
         self.telemetry = telemetry
+        self.formatter = FormatterStore.shared
 
         // Formatter downloads use the same optional HF token as model downloads.
         FormatterStore.shared.tokenProvider = { [weak settings] in settings?.huggingFaceToken }
@@ -59,6 +63,24 @@ final class AppEnvironment {
         // after launch (or after picking another model) doesn't stall on it.
         warmSpeechModel()
     }
+
+    #if DEBUG
+    /// A side-effect-free environment for offscreen snapshots and previews:
+    /// the caller supplies every service (temporary folders, a stub engine).
+    /// Spawns no sidecar, warms nothing, and doesn't touch the app's settings.
+    init(settings: AppSettings, store: ModelStore, downloader: ModelDownloader,
+         appState: AppState, dictation: DictationController, telemetry: Telemetry,
+         formatter: FormatterStore, selection: SidebarItem = .dashboard) {
+        self.settings = settings
+        self.store = store
+        self.downloader = downloader
+        self.appState = appState
+        self.dictation = dictation
+        self.telemetry = telemetry
+        self.formatter = formatter
+        route.selection = selection
+    }
+    #endif
 
     /// Warm the selected speech model now and whenever the selection or the
     /// set of installed models changes (re-armed per change). Debounced in

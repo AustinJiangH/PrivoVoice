@@ -103,8 +103,8 @@ private struct NotchIsland: View {
 
     private var glowColor: Color {
         guard isOpen else { return .clear }
-        if notice != nil { return AppTheme.danger.opacity(0.35) }
-        if isFinalizing { return AppTheme.progress.opacity(0.35) }
+        if notice != nil { return HUDTheme.danger.opacity(0.35) }
+        if isFinalizing { return HUDTheme.progress.opacity(0.35) }
         return progress.tint.opacity(0.18 + 0.4 * Double(min(1, max(0, appState.level))))
     }
 
@@ -115,9 +115,9 @@ private struct NotchIsland: View {
                 if notice != nil {
                     Image(systemName: "mic.slash.fill")
                         .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(AppTheme.danger)
+                        .foregroundStyle(HUDTheme.danger)
                 } else if isFinalizing {
-                    TranscribingIndicator(tint: AppTheme.progress)
+                    TranscribingIndicator(tint: HUDTheme.progress)
                 } else {
                     AmplitudeMeter(level: appState.level, tint: progress.tint)
                 }
@@ -131,7 +131,7 @@ private struct NotchIsland: View {
                     Text(notice)
                         .font(.system(size: 11, weight: .semibold, design: .rounded))
                         .minimumScaleFactor(0.8)
-                        .foregroundStyle(AppTheme.danger)
+                        .foregroundStyle(HUDTheme.danger)
                 } else if isFinalizing {
                     Text(appState.phase == .polishing ? "Polishing"
                          : appState.isModelWarming ? "Warming up" : "Transcribing")

@@ -16,12 +16,16 @@ struct PrivoVoiceApp: App {
         Window(AppInfo.displayName, id: WindowID.main) {
             RootView()
                 .environment(env)
-                .tint(AppTheme.accent)   // wood accent inherited by all controls
-                // Height only: the minimum width comes from the split view's
-                // own column minimums (RootView). A minWidth here fought the
-                // sidebar's reopen animation — it stalled halfway, then snapped.
+                .tint(Theme.accent)
+                // Height only: the minimum width comes from the sidebar and
+                // the detail pane's own minimums (RootView).
                 .frame(minHeight: 480)
+                // Opaque page colour instead of the frosted window material.
+                .containerBackground(Theme.background, for: .window)
         }
+        // Title-less window: content fills to the top edge and the traffic
+        // lights float over the sidebar.
+        .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentMinSize)
         // Drag the window from any empty background area, not just the toolbar.
         .windowBackgroundDragBehavior(.enabled)
@@ -30,7 +34,7 @@ struct PrivoVoiceApp: App {
         MenuBarExtra {
             MenuBarContent()
                 .environment(env)
-                .tint(AppTheme.accent)
+                .tint(HUDTheme.accent)   // menu-bar menu keeps the original accent
         } label: {
             MenuBarIconLabel(phase: env.appState.phase)
         }
