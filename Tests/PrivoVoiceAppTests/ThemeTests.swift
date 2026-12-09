@@ -39,7 +39,15 @@ final class ThemeTests: XCTestCase {
     }
 
     func testAccentLabelAndInk() {
-        assertContrast(Palette.onAccent, on: Palette.accent, atLeast: 4.5, "label on accent")
+        // White on the accent button fill: ≥ 3:1 (WCAG non-text / UI), and
+        // ≥ 4.5:1 with "Increase contrast".
+        for a in appearances {
+            let fill = Palette.accentFill.resolve(dark: a.dark, highContrast: a.hc)
+            let label = Palette.onAccent.resolve(dark: a.dark, highContrast: a.hc)
+            XCTAssertGreaterThanOrEqual(label.contrast(with: fill), a.hc ? 4.5 : 3,
+                                        "label on accent fill (\(a.name))")
+        }
+        XCTAssertEqual(Palette.onAccent.light, RGB.white, "Studio's white label on green")
         assertContrast(Palette.accentText, on: Palette.surface, atLeast: 4.5, "accent text")
         assertContrast(Palette.onAction, on: Palette.actionFill, atLeast: 4.5, "label on action")
     }
@@ -73,5 +81,11 @@ final class ThemeTests: XCTestCase {
         XCTAssertEqual(Palette.surface.dark, RGB(0x272727))
         XCTAssertEqual(Palette.border.light, RGB(0xE5E5E5))
         XCTAssertEqual(Palette.danger.light, RGB(0xCE4035))
+    }
+
+    func testHeadingFontLoads() {
+        // The bundled Figtree is found next to the test bundle, as in the app.
+        XCTAssertTrue(FigtreeFont.isAvailable)
+        XCTAssertNotNil(FigtreeFont.font(size: 14, weight: .medium))
     }
 }

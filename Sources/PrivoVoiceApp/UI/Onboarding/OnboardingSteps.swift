@@ -48,9 +48,9 @@ private struct FeatureRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
-            IconTile(systemImage: systemImage, side: 32)
+            IconDisc(systemImage: lineGlyph(systemImage), side: 32)
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(Typeface.cardTitle).foregroundStyle(Theme.text)
+                Text(title).font(Typeface.rowTitle).foregroundStyle(Theme.text)
                 Text(detail).font(Typeface.callout).foregroundStyle(Theme.textMuted)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -92,7 +92,7 @@ struct UseCaseStep: View {
 
                 if let id = selectedID,
                    let model = UseCaseCatalog.profile(id: id)?.recommendedModel(for: languageCode) {
-                    Label("Recommended: \(model.displayName)", systemImage: "checkmark.seal.fill")
+                    Label("Recommended: \(model.displayName)", systemImage: "checkmark.circle")
                         .font(Typeface.callout.weight(.medium))
                         .foregroundStyle(Theme.accentText)
                         .padding(.top, 4)
@@ -112,15 +112,15 @@ private struct UseCaseCard: View {
     var body: some View {
         Button(action: onTap) {
             HStack(spacing: 14) {
-                IconTile(systemImage: profile.systemImage, side: 34)
+                IconDisc(systemImage: lineGlyph(profile.systemImage), side: 32)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(profile.title).font(Typeface.cardTitle).foregroundStyle(Theme.text)
+                    Text(profile.title).font(Typeface.rowTitle).foregroundStyle(Theme.text)
                     Text(profile.tagline).font(Typeface.callout).foregroundStyle(Theme.textMuted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 8)
                 Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                    .font(.title3)
+                    .font(.system(size: 16, weight: .light))
                     .foregroundStyle(isSelected ? Theme.accent : Theme.iconIdle)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -176,7 +176,7 @@ private struct ModelCardBody: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
-                Text(spec.displayName).font(Typeface.sectionTitle).foregroundStyle(Theme.text)
+                Text(spec.displayName).font(Typeface.cardTitle).foregroundStyle(Theme.text)
                 Spacer()
                 Text(Self.sizeLabel(spec.approxSizeMB))
                     .font(Typeface.callout.monospacedDigit())
@@ -186,8 +186,10 @@ private struct ModelCardBody: View {
                 .font(Typeface.callout)
                 .foregroundStyle(Theme.textMuted)
                 .fixedSize(horizontal: false, vertical: true)
-            Chip(text: spec.audioLimitText,
-                 systemImage: spec.maxAudioSeconds == nil ? "infinity" : "timer")
+            Label(spec.audioLimitText, systemImage: spec.maxAudioSeconds == nil ? "infinity" : "timer")
+                .labelStyle(TightLabelStyle())
+                .font(Typeface.caption)
+                .foregroundStyle(Theme.textMuted)
                 .help(spec.audioLimitHelp)
                 .accessibilityElement(children: .combine)
                 .accessibilityHint(spec.audioLimitHelp)
@@ -204,8 +206,8 @@ private struct ModelCardBody: View {
     private var installRow: some View {
         switch state {
         case .installed:
-            Label("Ready", systemImage: "checkmark.seal.fill")
-                .font(Typeface.cardTitle)
+            Label("Ready", systemImage: "checkmark.circle.fill")
+                .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(Theme.accentText)
 
         case .downloading(let fraction):
@@ -343,8 +345,10 @@ private struct OptionToggle: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Toggle(isOn: $isOn) {
-                Text(title).font(Typeface.cardTitle).foregroundStyle(Theme.text)
+                Text(title).font(Typeface.rowTitle).foregroundStyle(Theme.text)
             }
+            .toggleStyle(.switch)
+            .controlSize(.small)
             .tint(Theme.accent)
             Text(detail).font(Typeface.callout).foregroundStyle(Theme.textMuted)
                 .fixedSize(horizontal: false, vertical: true)
@@ -381,7 +385,7 @@ struct FormattingStep: View {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 10) {
                     Text(modelName)
-                        .font(Typeface.sectionTitle)
+                        .font(Typeface.cardTitle)
                         .foregroundStyle(Theme.text)
                     Spacer()
                     Text(sizeDescription)
@@ -429,7 +433,7 @@ struct FormattingStep: View {
         case .downloading(let fraction):
             VStack(alignment: .leading, spacing: 6) {
                 Label("On — downloading the model", systemImage: "arrow.down.circle")
-                    .font(Typeface.cardTitle)
+                    .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(Theme.text)
                 ThemedProgressBar(value: min(max(fraction, 0), 1))
                     .accessibilityLabel("Downloading")
@@ -441,8 +445,8 @@ struct FormattingStep: View {
             }
 
         case .installed:
-            Label("On — the model is ready", systemImage: "checkmark.seal.fill")
-                .font(Typeface.cardTitle)
+            Label("On — the model is ready", systemImage: "checkmark.circle.fill")
+                .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(Theme.accentText)
 
         case .failed(let message):
@@ -511,7 +515,7 @@ struct TryItStep: View {
                 if !lastTranscript.isEmpty {
                     VStack(spacing: 8) {
                         Label("Nice — you're all set!", systemImage: "checkmark.circle.fill")
-                            .font(Typeface.cardTitle)
+                            .font(.system(size: 13.5, weight: .medium))
                             .foregroundStyle(Tone.success.ink)
                         Text("\u{201C}\(lastTranscript)\u{201D}")
                             .font(Typeface.callout)
@@ -551,7 +555,7 @@ struct TryItStep: View {
         HStack(spacing: 10) {
             StatusDot(color: phase.statusColor, size: 10)
             Text(phaseLabel)
-                .font(.title3.weight(.medium))
+                .font(Typeface.heading(15, weight: .medium))
                 .foregroundStyle(Theme.text)
         }
         .padding(.vertical, 14)

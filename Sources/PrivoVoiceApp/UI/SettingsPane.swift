@@ -16,12 +16,16 @@ struct SettingsPane: View {
         @Bindable var settings = env.settings
 
         ScrollView {
-            VStack(alignment: .leading, spacing: Theme.Space.xxl) {
+            VStack(alignment: .leading, spacing: 28) {
                 PageHeader("Settings")
 
                 hotkeysSection
 
-                SettingsGroup("Dictation") {
+                SettingsGroup("Dictation", footer: "The recording status (level meter and timer) always shows in the notch. "
+                               + "The live transcript appears in a separate glass panel under the menu bar "
+                               + "or above the Dock; when off, your words are still pasted when you finish. "
+                               + "Adaptive glass follows System Settings → Appearance and switches its text "
+                               + "between black and white to suit what's behind it.") {
                     languageRows
 
                     SettingsToggle("Copy transcript to clipboard automatically", isOn: $settings.autoCopy)
@@ -51,11 +55,6 @@ struct SettingsPane: View {
                         .fixedSize()
                     }
                     .disabled(!settings.showLiveTranscription)
-                    SettingsNote("The recording status (level meter and timer) always shows in the notch. "
-                                 + "The live transcript appears in a separate glass panel under the menu bar "
-                                 + "or above the Dock; when off, your words are still pasted when you finish. "
-                                 + "Adaptive glass follows System Settings → Appearance and switches its text "
-                                 + "between black and white to suit what's behind it.")
                 }
 
                 SettingsGroup("Models") {
@@ -123,11 +122,7 @@ struct SettingsPane: View {
                     }
                 }
             }
-            .frame(maxWidth: Theme.readableWidth, alignment: .leading)
-            .padding(.horizontal, Theme.Space.page)
-            .padding(.top, Theme.Space.sm)
-            .padding(.bottom, Theme.Space.page)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .pageColumn()
         }
         .navigationTitle("Settings")
         .alert("Download formatting model?", isPresented: $confirmFormatterDownload) {
@@ -171,14 +166,18 @@ struct SettingsPane: View {
     @ViewBuilder
     private var hotkeysSection: some View {
         @Bindable var settings = env.settings
-        SettingsGroup("Hotkeys") {
+        SettingsGroup("Hotkeys",
+                      footer: "Push-to-talk: hold to record, release to transcribe and paste. Toggle "
+                          + "recording: press once to start, press again to stop. Use either or both "
+                          + "— they can't share a key. Any key or chord works, including `fn`+Space, "
+                          + "and the trigger is consumed so it doesn't type.") {
             SettingsRow("Push-to-talk") {
                 VStack(alignment: .trailing, spacing: 6) {
                     ShortcutRecorderView(combo: $settings.hotkey,
                                          conflict: $settings.toggleHotkey,
                                          conflictName: "Toggle recording")
                     HStack(spacing: 6) {
-                        Text("Presets:").font(.caption2).foregroundStyle(Theme.textMuted)
+                        Text("Presets").font(Typeface.caption).foregroundStyle(Theme.textMuted)
                         presetButton("fn", KeyCombo(keyCode: nil, modifiers: [.function]))
                         presetButton("⌥Space", KeyCombo(keyCode: 49, keyLabel: "Space", modifiers: [.option]))
                         presetButton("F5", KeyCombo(keyCode: 96, keyLabel: "F5", modifiers: []))
@@ -190,11 +189,13 @@ struct SettingsPane: View {
                                      conflict: $settings.hotkey,
                                      conflictName: "Push-to-talk")
             }
-            SettingsNote("Push-to-talk: hold to record, release to transcribe and paste. Toggle "
-                         + "recording: press once to start, press again to stop. Use either or both "
-                         + "— they can't share a key. Any key or chord works, including `fn`+Space, "
-                         + "and the trigger is consumed so it doesn't type.")
+        }
 
+        SettingsGroup("Mouse",
+                      footer: "Optional. Bind a mouse button or a chord of buttons pressed together "
+                          + "(e.g. Back + Middle) — click to record, then press them with the pointer "
+                          + "over this window. In a chord each button alone keeps its usual action; a "
+                          + "single bound button stops doing it.") {
             SettingsRow("Mouse push-to-talk") {
                 MouseChordRecorderView(chord: $settings.mousePushToTalkButton,
                                        conflict: $settings.mouseToggleButton,
@@ -205,11 +206,11 @@ struct SettingsPane: View {
                                        conflict: $settings.mousePushToTalkButton,
                                        conflictName: "Mouse push-to-talk")
             }
-            SettingsNote("Optional. Bind a mouse button or a chord of buttons pressed together "
-                         + "(e.g. Back + Middle) — click to record, then press them with the pointer "
-                         + "over this window. In a chord each button alone keeps its usual action; a "
-                         + "single bound button stops doing it.")
+        }
 
+        SettingsGroup("Permissions",
+                      footer: "Accessibility powers the hotkeys (keyboard and mouse) and pasting. "
+                          + "No Input Monitoring is needed.") {
             SettingsRow("Hotkeys") {
                 if !settings.hasAnyTrigger {
                     statusRow(ok: false, okText: "", badText: "None set")
@@ -228,8 +229,6 @@ struct SettingsPane: View {
                     }
                 }
             }
-            SettingsNote("Accessibility powers the hotkeys (keyboard and mouse) and pasting. "
-                         + "No Input Monitoring is needed.")
         }
     }
 

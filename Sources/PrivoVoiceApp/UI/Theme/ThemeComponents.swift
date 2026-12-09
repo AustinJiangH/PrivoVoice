@@ -61,17 +61,17 @@ enum ButtonSize {
     case small, regular, large
 
     var height: CGFloat {
-        switch self { case .small: return 24; case .regular: return 30; case .large: return 36 }
+        switch self { case .small: return 26; case .regular: return 30; case .large: return 36 }
     }
     var font: Font {
         switch self {
-        case .small: return .caption.weight(.medium)
-        case .regular: return .body.weight(.medium)
-        case .large: return .body.weight(.semibold)
+        case .small: return .system(size: 12, weight: .medium)
+        case .regular: return .system(size: 13, weight: .medium)
+        case .large: return .system(size: 13.5, weight: .semibold)
         }
     }
     var padding: CGFloat {
-        switch self { case .small: return 10; case .regular: return 12; case .large: return 18 }
+        switch self { case .small: return 10; case .regular: return 13; case .large: return 18 }
     }
     var radius: CGFloat { self == .small ? Theme.Radius.sm : Theme.Radius.row }
 }
@@ -117,7 +117,9 @@ struct ThemedButtonStyle: ButtonStyle {
             let pressed = configuration.isPressed
             switch kind {
             case .primary:
-                return Theme.accent.opacity(pressed ? 0.75 : active ? 0.85 : 1)
+                // Deepen (never lighten) on hover/press so the white label keeps its contrast.
+                return pressed ? Theme.accentFill.mix(with: .black, by: 0.16)
+                    : active ? Theme.accentFill.mix(with: .black, by: 0.08) : Theme.accentFill
             case .secondary:
                 return pressed || active ? Theme.hover : Theme.fillSecondary
             case .ghost:
@@ -130,7 +132,7 @@ struct ThemedButtonStyle: ButtonStyle {
         private var foreground: Color {
             switch kind {
             case .primary: return Theme.onAccent
-            case .secondary: return Theme.textOnFill
+            case .secondary: return Theme.text
             case .ghost: return active ? Theme.text : Theme.textMuted
             case .destructive: return Tone.danger.ink
             }
@@ -181,6 +183,17 @@ extension View {
             .padding(padding)
             .background(Theme.surface, in: shape)
             .overlay(shape.strokeBorder(stroke, lineWidth: lineWidth))
+    }
+
+    /// A page's content column: Voxtine's proportions — a readable width,
+    /// centred, with generous margins and the title clear of the title bar.
+    func pageColumn(maxWidth: CGFloat = Theme.readableWidth) -> some View {
+        self
+            .padding(.horizontal, Theme.pagePadding)
+            .padding(.top, 20)
+            .padding(.bottom, 40)
+            .frame(maxWidth: maxWidth, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .center)
     }
 
     /// Full-window page: the page colour behind everything, under the title bar.
@@ -263,14 +276,14 @@ struct Chip: View {
         HStack(spacing: 4) {
             if let systemImage {
                 Image(systemName: systemImage)
-                    .imageScale(.small)
+                    .font(.system(size: 9.5, weight: .medium))
             }
             Text(text)
                 .font(Typeface.chip)
         }
         .foregroundStyle(tone.ink)
-        .padding(.horizontal, 8)
-        .padding(.vertical, 3)
+        .padding(.horizontal, 7)
+        .padding(.vertical, 2.5)
         .background(tone.fill, in: Capsule(style: .continuous))
     }
 }
@@ -279,7 +292,7 @@ struct Chip: View {
 struct ThemedProgressBar: View {
     var value: Double
     var tint: Color = Theme.accent
-    var height: CGFloat = 6
+    var height: CGFloat = 4
 
     var body: some View {
         GeometryReader { geo in
@@ -328,22 +341,72 @@ struct Callout: View {
     }
 }
 
-/// Icon in a small rounded square (section headers, feature rows, stat cards).
-struct IconTile: View {
+/// A thin line glyph in a soft round disc (feature rows, stat cards,
+/// onboarding choices). Neutral by default.
+struct IconDisc: View {
     let systemImage: String
-    var tint: Color = Theme.textOnFill
+    var tint: Color = Theme.navText
     var background: Color = Theme.fillSecondary
     var side: CGFloat = 32
 
     var body: some View {
         Image(systemName: systemImage)
-            .font(.system(size: side * 0.45, weight: .medium))
+            .font(.system(size: side * 0.44, weight: .light))
             .foregroundStyle(tint)
             .frame(width: side, height: side)
-            .background(background, in: RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
+            .background(background, in: Circle())
             .accessibilityHidden(true)
     }
 }
+
+/// The outline variant of an SF Symbol name ("bolt.fill" → "bolt"): the
+/// window uses thin line glyphs throughout, as Studio does.
+func lineGlyph(_ systemImage: String) -> String {
+    systemImage.hasSuffix(".fill") ? String(systemImage.dropLast(5)) : systemImage
+}
+
+/// A 1–3 rating as a small label and three dots (Speed ●●○).
+struct DotMeter: View {
+    let label: String
+    let value: Int
+    var detail: String?
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Text(label)
+                .font(Typeface.caption)
+                .foregroundStyle(Theme.textMuted)
+            HStack(spacing: 3) {
+                ForEach(1...3, id: \.self) { i in
+                    Circle()
+                        .fill(i <= value ? Theme.accent : Theme.text.opacity(0.12))
+                        .frame(width: 6, height: 6)
+                }
+            }
+        }
+        .help(detail.map { "\(label): \($0)" } ?? label)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(label): \(detail ?? "\(value) of 3")")
+    }
+}
+
+/// Small outlined "DEV" pill next to the app name in development builds.
+struct DevBadge: View {
+    var body: some View {
+        Text("DEV")
+            .font(.system(size: 9.5, weight: .bold))
+            .tracking(0.8)
+            .foregroundStyle(Tone.warning.ink)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 2)
+            // `.circular`: the snapshot renderer draws stray ticks at the ends
+            // of a stroked continuous capsule.
+            .overlay(Capsule(style: .circular).strokeBorder(Theme.border, lineWidth: Theme.hairline))
+            .help("Development build")
+            .accessibilityLabel("Development build")
+    }
+}
+
 
 // MARK: - Settings groups
 
@@ -356,20 +419,22 @@ extension ContainerValues {
 /// separated by hairlines (notes attach to the row above without one).
 struct SettingsGroup<Content: View>: View {
     let title: String?
+    var footer: String?
     @ViewBuilder var content: Content
 
-    init(_ title: String? = nil, @ViewBuilder content: () -> Content) {
+    init(_ title: String? = nil, footer: String? = nil, @ViewBuilder content: () -> Content) {
         self.title = title
+        self.footer = footer
         self.content = content()
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.sm) {
+        VStack(alignment: .leading, spacing: 10) {
             if let title {
                 Text(title)
                     .font(Typeface.cardTitle)
                     .foregroundStyle(Theme.text)
-                    .padding(.leading, Theme.Space.xs)
+                    .padding(.leading, 2)
                     .accessibilityAddTraits(.isHeader)
             }
             VStack(alignment: .leading, spacing: 0) {
@@ -383,8 +448,28 @@ struct SettingsGroup<Content: View>: View {
                     }
                 }
             }
+            .padding(.vertical, Theme.Space.xs)
             .card(padding: 0)
+            if let footer {
+                SettingsFooter(footer)
+            }
         }
+    }
+}
+
+/// Muted explanatory text under a settings group, outside its card.
+struct SettingsFooter: View {
+    let text: String
+
+    init(_ text: String) { self.text = text }
+
+    var body: some View {
+        Text(text)
+            .font(Typeface.caption)
+            .foregroundStyle(Theme.textMuted)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 2)
     }
 }
 
@@ -413,6 +498,7 @@ struct SettingsRow<Control: View>: View {
                 if let detail {
                     Text(detail)
                         .font(Typeface.caption)
+                        .lineSpacing(1)
                         .foregroundStyle(Theme.textMuted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -488,7 +574,7 @@ struct SettingsRowStyle: LabeledContentStyle {
                 .fixedSize(horizontal: true, vertical: false)
         }
         .padding(.horizontal, Theme.Space.lg)
-        .padding(.vertical, 10)
+        .padding(.vertical, 8)
         .frame(minHeight: 44)
     }
 }
