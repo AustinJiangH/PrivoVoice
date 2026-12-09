@@ -14,7 +14,7 @@
 //   PRIVOVOICE_SMOKE_FILTER     only clips whose file name contains this
 //   PRIVOVOICE_SMOKE_REALTIME=1 feed audio at real-time pace, like a mic
 //                               (default: as fast as the engine takes it)
-//   PRIVOVOICE_SMOKE_MODEL=/path/cohere-transcribe-2.0-nano-palette8.aimodel \
+//   PRIVOVOICE_SMOKE_MODEL=/path/cohere-transcribe-2.0-nano-v2.aimodel \
 //   PRIVOVOICE_SMOKE_AUDIO=/path/tests/audio swift test --filter TranscriberSmoke
 // Output quality is judged by a human from the printed transcripts; the
 // assertions stay loose (every clip transcribes to something).

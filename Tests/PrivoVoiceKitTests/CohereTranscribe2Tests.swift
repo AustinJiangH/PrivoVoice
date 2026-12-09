@@ -17,16 +17,16 @@ final class CohereTranscribe2CatalogTests: XCTestCase {
         let nano = try XCTUnwrap(ModelCatalog.spec(id: "cohere-transcribe-2.0-nano"))
         XCTAssertEqual(nano.displayName, "Cohere Transcribe 2 Nano")
         XCTAssertEqual(nano.backend, .cohere2)
-        XCTAssertEqual(nano.assetName, "cohere-transcribe-2.0-nano-palette8.aimodel")
-        XCTAssertEqual(nano.approxSizeMB, 429)
+        XCTAssertEqual(nano.assetName, "cohere-transcribe-2.0-nano-v2.aimodel")
+        XCTAssertEqual(nano.approxSizeMB, 610)
         XCTAssertEqual(nano.download, .huggingFace(
             repo: "AustinJiangH/voixful-cohere-transcribe-2.0-nano", revision: "main"))
 
         let full = try XCTUnwrap(ModelCatalog.spec(id: "cohere-transcribe-2.0"))
         XCTAssertEqual(full.displayName, "Cohere Transcribe 2")
         XCTAssertEqual(full.backend, .cohere2)
-        XCTAssertEqual(full.assetName, "cohere-transcribe-2.0-palette8.aimodel")
-        XCTAssertEqual(full.approxSizeMB, 2050)
+        XCTAssertEqual(full.assetName, "cohere-transcribe-2.0-v2.aimodel")
+        XCTAssertEqual(full.approxSizeMB, 2438)
         XCTAssertEqual(full.download, .huggingFace(
             repo: "AustinJiangH/voixful-cohere-transcribe-2.0", revision: "main"))
     }
@@ -86,7 +86,7 @@ final class CohereTranscribe2CatalogTests: XCTestCase {
 final class CohereTranscribe2FactoryTests: XCTestCase {
     /// A path that can't be inspected, so the factory falls back to the
     /// catalog's declared backend (the same path as an unreadable asset).
-    private let missingAsset = URL(fileURLWithPath: "/nonexistent/cohere-transcribe-2.0-nano-palette8.aimodel")
+    private let missingAsset = URL(fileURLWithPath: "/nonexistent/cohere-transcribe-2.0-nano-v2.aimodel")
 
     func testCohere2BuildsALiveFullContextTranscriber() throws {
         let transcriber = try TranscriberFactory.makeLive(

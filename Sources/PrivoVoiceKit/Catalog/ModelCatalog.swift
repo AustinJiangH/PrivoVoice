@@ -316,12 +316,12 @@ public enum ModelCatalog {
             displayName: "Cohere Transcribe 2 Nano",
             backend: .cohere2,
             upstreamRepo: "CohereLabs/cohere-transcribe-2.0-nano",
-            assetName: "cohere-transcribe-2.0-nano-palette8.aimodel",
+            assetName: "cohere-transcribe-2.0-nano-v2.aimodel",
             parameters: "0.45 B",
-            approxSizeMB: 429,   // measured palette8 .aimodel on disk; peak memory ~0.94 GB
+            approxSizeMB: 610,   // measured v2 .aimodel on disk; peak memory ~0.82 GB
             languages: cohere2Languages,
             streaming: false,
-            speed: .good,   // ~0.22 s per pass on a 5.5 s clip
+            speed: .good,   // ~56 ms per pass on a 10 s clip (GPU)
             accuracy: .good,
             weightsLicense: "Apache-2.0",
             werLeaderboard: 5.77,
@@ -334,12 +334,12 @@ public enum ModelCatalog {
             displayName: "Cohere Transcribe 2",
             backend: .cohere2,
             upstreamRepo: "CohereLabs/cohere-transcribe-2.0",
-            assetName: "cohere-transcribe-2.0-palette8.aimodel",
+            assetName: "cohere-transcribe-2.0-v2.aimodel",
             parameters: "2 B",
-            approxSizeMB: 2050,   // measured palette8 .aimodel on disk; peak memory ~4.3 GB
+            approxSizeMB: 2438,   // measured v2 .aimodel on disk; peak memory ~2.75 GB
             languages: cohere2Languages,
             streaming: false,
-            speed: .good,   // ~0.41 s per pass on a 5.5 s clip
+            speed: .good,   // ~124 ms per pass on a 10 s clip (GPU)
             accuracy: .excellent,
             weightsLicense: "Apache-2.0",
             werLeaderboard: 4.97,
