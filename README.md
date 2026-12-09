@@ -256,7 +256,8 @@ floating HUD, auto-polish, the dashboard, and the two-process sandboxing.
 
 PrivoVoice © 2026 Austin Jiang, **Apache-2.0** (see [`LICENSE`](LICENSE)) — code,
 website, the lot. Built on [Voixful](https://github.com/AustinJiangH/voixful)
-(also Apache-2.0).
+(also Apache-2.0). The window's heading font, [Figtree](https://github.com/erikdkennedy/figtree),
+is bundled under the SIL Open Font License 1.1 (`Sources/PrivoVoiceApp/Resources/Fonts/OFL.txt`).
 
 Model **weights** are downloaded separately and carry their own upstream licenses
 (CC-BY-4.0 · Apache-2.0 · MIT · NVIDIA Open Model License) — see each model card

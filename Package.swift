@@ -86,8 +86,11 @@ let package = Package(
             dependencies: ["PrivoVoiceKit", "PrivoVoiceIPC"],
             // Brand assets (menu-bar template logo). `.copy` keeps the SVG
             // byte-for-byte; NSImage loads SVG natively on modern macOS.
+            // Figtree (SIL OFL, licence alongside) is the heading font of the
+            // window's Unsloth-style theme; see `Typeface`.
             resources: [
-                .copy("Resources/MenuBarLogo.svg")
+                .copy("Resources/MenuBarLogo.svg"),
+                .copy("Resources/Fonts"),
             ],
             // Embed an Info.plist so macOS TCC grants REAL microphone audio (a
             // bare SwiftPM binary is otherwise fed silence) and the process runs
