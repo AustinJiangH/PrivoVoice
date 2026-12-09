@@ -31,41 +31,30 @@ struct DashboardPane: View {
         @Bindable var settings = env.settings
 
         ScrollView {
-            VStack(alignment: .leading, spacing: Theme.Space.lg) {
+            VStack(alignment: .leading, spacing: 28) {
                 PageHeader("Dashboard")
-                    .padding(.bottom, Theme.Space.xs)
 
-                // The playful equivalences — a beloved feature, and the delightful
-                // centerpiece of the page: what you've dictated, made tangible,
-                // BEFORE any raw numbers.
+                // The playful equivalence — the page's calm hero: what you've
+                // dictated, made tangible, BEFORE any raw numbers.
                 equivalenceHero
 
-                // Then the hard numbers: the two totals, 50/50, as the anchor of
-                // the stats block below the playful hero.
-                HStack(spacing: Theme.Space.md) {
-                    BigStatCard(
-                        icon: "clock", tint: Theme.chart1,
-                        value: Self.durationText(stats.totalSeconds),
-                        label: "Dictated")
-                    BigStatCard(
-                        icon: "text.word.spacing", tint: Theme.chart3,
-                        value: Self.countText(stats.totalWords),
-                        label: stats.totalWords == 1 ? "Word" : "Words")
-                }
-
-                // Supporting hard numbers — the ones the two hero cards don't
-                // already show, so nothing is repeated: total dictations, and the
-                // average length + words per dictation.
-                HStack(spacing: Theme.Space.md) {
-                    StatCard(icon: "waveform", tint: Theme.chart4,
-                             value: Self.countText(stats.totalSessions),
-                             label: stats.totalSessions == 1 ? "Dictation" : "Dictations")
-                    StatCard(icon: "gauge.with.needle", tint: Theme.chart2,
-                             value: Self.durationText(avgSeconds),
-                             label: "Avg length")
-                    StatCard(icon: "text.word.spacing", tint: Theme.chart5,
-                             value: Self.countText(avgWords),
-                             label: "Avg words")
+                // Then the hard numbers: the two totals, then the supporting
+                // ones (total dictations, average length + words per dictation).
+                VStack(spacing: Theme.Space.md) {
+                    HStack(spacing: Theme.Space.md) {
+                        StatCard(icon: "clock", value: Self.durationText(stats.totalSeconds),
+                                 label: "Dictated", large: true)
+                        StatCard(icon: "text.alignleft", value: Self.countText(stats.totalWords),
+                                 label: stats.totalWords == 1 ? "Word" : "Words", large: true)
+                    }
+                    HStack(spacing: Theme.Space.md) {
+                        StatCard(icon: "waveform", value: Self.countText(stats.totalSessions),
+                                 label: stats.totalSessions == 1 ? "Dictation" : "Dictations")
+                        StatCard(icon: "timer", value: Self.durationText(avgSeconds),
+                                 label: "Avg length")
+                        StatCard(icon: "text.word.spacing", value: Self.countText(avgWords),
+                                 label: "Avg words")
+                    }
                 }
 
                 // Charts, driven by the local per-dictation history.
@@ -79,69 +68,69 @@ struct DashboardPane: View {
                         log.reset()
                     }
                     .buttonStyle(.themed(.destructive, size: .small))
-                    .padding(.top, 2)
                 }
             }
-            .padding(.horizontal, Theme.Space.page)
-            .padding(.top, Theme.Space.sm)
-            .padding(.bottom, Theme.Space.page)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .pageColumn()
         }
         .navigationTitle("Dashboard")
     }
 
     // MARK: Hero equivalence
 
+    /// A calm hero in Unsloth's manner: the comparison's glyph beside a large,
+    /// regular-weight headline, with the supporting lines muted underneath.
     @ViewBuilder
     private var equivalenceHero: some View {
         let equivalent = UsageEquivalents.forDuration(seconds: stats.totalSeconds)
         let words = UsageEquivalents.forWords(stats.totalWords)
-        VStack(alignment: .leading, spacing: Theme.Space.md) {
+        VStack(alignment: .leading, spacing: 10) {
             if let e = equivalent {
-                Text(e.emoji)
-                    .font(.system(size: 56))
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("You've dictated")
-                        .font(.title3.weight(.medium))
-                        .foregroundStyle(Theme.textMuted)
-                    Text(e.phrase)   // already includes the anchor name
-                        .font(Typeface.display)
-                        .foregroundStyle(Theme.text)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text("— that's \(Self.durationText(stats.totalSeconds)) of speech turned into text, entirely on your Mac.")
-                        .font(Typeface.callout)
-                        .foregroundStyle(Theme.textMuted)
-                        .padding(.top, 2)
-                }
-
-                // The words equivalence, folded into the hero as its playful
-                // companion line (only when we have a comparison to draw).
-                if let w = words {
-                    HStack(spacing: 10) {
-                        Text(w.emoji)
-                            .font(.system(size: 22))
-                        Text(Self.wordsLine(phrase: w.phrase))
-                    }
-                    .font(Typeface.body)
-                    .foregroundStyle(Theme.textOnFill)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 10)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Theme.fillSecondary,
-                                in: RoundedRectangle(cornerRadius: Theme.Radius.md, style: .continuous))
-                }
-            } else {
-                Text("🎙️").font(.system(size: 56))
-                Text("Nothing dictated yet")
-                    .font(Typeface.display)
-                    .foregroundStyle(Theme.text)
-                Text("Hold your push-to-talk shortcut and speak. Your totals — and a fun comparison — show up here.")
+                Text("You've dictated")
                     .font(Typeface.callout)
                     .foregroundStyle(Theme.textMuted)
+                HStack(alignment: .center, spacing: 12) {
+                    Text(e.emoji)
+                        .font(.system(size: 30))
+                        .accessibilityHidden(true)
+                    Text(e.phrase)   // already includes the anchor name
+                        .font(Typeface.display(30))
+                        .foregroundStyle(Theme.text)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Text("That's \(Self.durationText(stats.totalSeconds)) of speech turned into text, entirely on your Mac.")
+                    .font(Typeface.body)
+                    .foregroundStyle(Theme.textMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+                // The words equivalence, as the hero's companion line (only
+                // when there's a comparison to draw).
+                if let w = words {
+                    HStack(spacing: 6) {
+                        Text(w.emoji)
+                            .font(.system(size: 13))
+                            .accessibilityHidden(true)
+                        Text(Self.wordsLine(phrase: w.phrase))
+                            .font(Typeface.body)
+                            .foregroundStyle(Theme.textMuted)
+                    }
+                }
+            } else {
+                HStack(alignment: .center, spacing: 12) {
+                    Image(systemName: "mic")
+                        .font(.system(size: 24, weight: .light))
+                        .foregroundStyle(Theme.iconIdle)
+                        .accessibilityHidden(true)
+                    Text("Nothing dictated yet")
+                        .font(Typeface.display(30))
+                        .foregroundStyle(Theme.text)
+                }
+                Text("Hold your push-to-talk shortcut and speak. Your totals — and a fun comparison — show up here.")
+                    .font(Typeface.body)
+                    .foregroundStyle(Theme.textMuted)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .card(padding: Theme.Space.xxl, radius: Theme.Radius.xl)
+        .padding(.vertical, Theme.Space.sm)
     }
 
     // MARK: Charts
@@ -159,24 +148,25 @@ struct DashboardPane: View {
     // MARK: Telemetry opt-in
 
     private func telemetrySection(isOn: Binding<Bool>) -> some View {
-        SettingsGroup {
-            SettingsRow("Share anonymous usage stats") {
-                Toggle("Share anonymous usage stats", isOn: isOn)
-                    .toggleStyle(.switch)
-                    .labelsHidden()
-                    .controlSize(.small)
+        VStack(alignment: .leading, spacing: 10) {
+            SettingsGroup {
+                SettingsRow("Share anonymous usage stats") {
+                    Toggle("Share anonymous usage stats", isOn: isOn)
+                        .toggleStyle(.switch)
+                        .labelsHidden()
+                        .controlSize(.small)
+                }
             }
-            SettingsBlock(isNote: true) {
-                // LocalizedStringKey so the **bold** markdown renders (a
-                // concatenated String is shown verbatim).
-                Text(LocalizedStringKey("PrivoVoice is private by default — this is **off**, and nothing is ever sent unless you turn it on. "
-                     + "When enabled, only anonymous **counts** (words, seconds, dictations) and **device info** "
-                     + "(OS version, app version, model) leave your Mac. Your transcripts and audio never do. "
-                     + "Turn it off any time, and it stays off — the Dashboard above keeps working either way."))
-                    .font(Typeface.caption)
-                    .foregroundStyle(Theme.textMuted)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+            // LocalizedStringKey so the **bold** markdown renders (a
+            // concatenated String is shown verbatim).
+            Text(LocalizedStringKey("PrivoVoice is private by default — this is **off**, and nothing is ever sent unless you turn it on. "
+                 + "When enabled, only anonymous **counts** (words, seconds, dictations) and **device info** "
+                 + "(OS version, app version, model) leave your Mac. Your transcripts and audio never do. "
+                 + "Turn it off any time, and it stays off — the Dashboard above keeps working either way."))
+                .font(Typeface.caption)
+                .foregroundStyle(Theme.textMuted)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 2)
         }
     }
 
@@ -186,7 +176,7 @@ struct DashboardPane: View {
         var line = AttributedString("That's ")
         var accented = AttributedString(phrase)
         accented.foregroundColor = Theme.text
-        accented.font = Typeface.body.weight(.semibold)
+        accented.font = Typeface.body.weight(.medium)
         line += accented
         line += AttributedString(" worth of words.")
         return line
@@ -209,58 +199,31 @@ struct DashboardPane: View {
     }
 }
 
-/// A large hero metric tile — half the width, the visual anchor of the
-/// Dashboard's numbers.
-private struct BigStatCard: View {
-    let icon: String
-    let tint: Color
-    let value: String
-    let label: String
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.md) {
-            IconTile(systemImage: icon, tint: tint, background: tint.opacity(0.12), side: 34)
-            VStack(alignment: .leading, spacing: Theme.Space.xxs) {
-                Text(value)
-                    .font(Typeface.statLarge)
-                    .foregroundStyle(Theme.text)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.4)
-                Text(label)
-                    .font(Typeface.callout)
-                    .foregroundStyle(Theme.textMuted)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .card(padding: Theme.Space.xl)
-        .accessibilityElement(children: .combine)
-    }
-}
-
-/// A single number tile in the stat row.
+/// A quiet number tile: a thin glyph in a soft disc, the muted label, and the
+/// value in medium-weight tabular digits.
 private struct StatCard: View {
     let icon: String
-    let tint: Color
     let value: String
     let label: String
+    var large = false
 
     var body: some View {
         HStack(alignment: .center, spacing: Theme.Space.md) {
-            IconTile(systemImage: icon, tint: tint, background: tint.opacity(0.12), side: 30)
-            VStack(alignment: .leading, spacing: 0) {
-                Text(value)
-                    .font(Typeface.statSmall)
-                    .foregroundStyle(Theme.text)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
+            IconDisc(systemImage: icon, tint: Theme.textMuted, side: large ? 34 : 30)
+            VStack(alignment: .leading, spacing: 2) {
                 Text(label)
                     .font(Typeface.caption)
                     .foregroundStyle(Theme.textMuted)
+                Text(value)
+                    .font(large ? Typeface.statLarge : Typeface.statSmall)
+                    .foregroundStyle(Theme.text)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
             }
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .card(padding: Theme.Space.lg)
+        .card(padding: large ? Theme.Space.xl : Theme.Space.lg)
         .accessibilityElement(children: .combine)
     }
 }

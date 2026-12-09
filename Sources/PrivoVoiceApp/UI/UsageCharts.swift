@@ -21,6 +21,7 @@ struct ChartCard<Content: View>: View {
         VStack(alignment: .leading, spacing: Theme.Space.md) {
             HStack(spacing: Theme.Space.sm) {
                 Image(systemName: systemImage)
+                    .font(.system(size: 13, weight: .regular))
                     .foregroundStyle(Theme.iconIdle)
                     .accessibilityHidden(true)
                 Text(title)
@@ -36,16 +37,16 @@ struct ChartCard<Content: View>: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .card()
+        .card(padding: Theme.Space.xl)
     }
 
     private var emptyState: some View {
         VStack(spacing: 6) {
-            Image(systemName: "chart.bar.xaxis")
-                .font(.title)
+            Image(systemName: "chart.xyaxis.line")
+                .font(.system(size: 20, weight: .light))
                 .foregroundStyle(Theme.iconIdle)
             Text("No data yet")
-                .font(.subheadline.weight(.medium))
+                .font(Typeface.callout.weight(.medium))
                 .foregroundStyle(Theme.text)
             Text(subtitle)
                 .font(Typeface.caption)
@@ -123,7 +124,7 @@ struct WhenYouDictateChart: View {
                 BarMark(
                     x: .value("Hour", bucket.hour),
                     y: .value("Dictations", bucket.count))
-                .foregroundStyle(Theme.chart3)
+                .foregroundStyle(Theme.chart1)
                 .cornerRadius(2)
             }
             .chartXScale(domain: -0.5...23.5)
@@ -165,8 +166,9 @@ struct ByModelChart: View {
             Chart(buckets) { bucket in
                 BarMark(
                     x: .value("Minutes", bucket.seconds / 60),
-                    y: .value("Model", bucket.displayName))
-                .foregroundStyle(Theme.chart4)
+                    y: .value("Model", bucket.displayName),
+                    height: .ratio(0.45))
+                .foregroundStyle(Theme.chart1)
                 .cornerRadius(3)
             }
             .chartXAxis {

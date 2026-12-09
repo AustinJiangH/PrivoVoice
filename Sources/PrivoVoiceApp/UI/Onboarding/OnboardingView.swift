@@ -189,7 +189,7 @@ struct ProgressDots: View {
             ForEach(0..<max(count, 1), id: \.self) { i in
                 Capsule()
                     .fill(i <= current ? Theme.accent : Theme.border)
-                    .frame(width: i == current ? 20 : 7, height: 7)
+                    .frame(width: i == current ? 18 : 6, height: 6)
                     .animation(.smooth, value: current)
             }
         }
@@ -229,20 +229,20 @@ struct OnboardingScaffold<Content: View>: View {
 
     private var header: some View {
         VStack(spacing: Theme.Space.md) {
-            Image(systemName: systemImage)
-                .font(.system(size: 26, weight: .medium))
-                .foregroundStyle(Theme.text)
-                .frame(width: 60, height: 60)
+            Image(systemName: lineGlyph(systemImage))
+                .font(.system(size: 22, weight: .light))
+                .foregroundStyle(Theme.navText)
+                .frame(width: 52, height: 52)
                 .background(Theme.surface, in: Circle())
                 .overlay(Circle().strokeBorder(Theme.border, lineWidth: Theme.hairline))
                 .accessibilityHidden(true)
             Text(title)
-                .font(Typeface.display)
+                .font(Typeface.display(28))
                 .foregroundStyle(Theme.text)
                 .multilineTextAlignment(.center)
                 .accessibilityAddTraits(.isHeader)
             Text(subtitle)
-                .font(.title3)
+                .font(.system(size: 14.5))
                 .foregroundStyle(Theme.textMuted)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
@@ -265,7 +265,7 @@ struct OnboardingScaffold<Content: View>: View {
                     .buttonStyle(.themed(.ghost))
             }
             Button(primaryTitle, action: onPrimary)
-                .buttonStyle(.themed(.primary, size: .large))
+                .buttonStyle(.themed(.primary, size: .regular))
                 .disabled(primaryDisabled)
                 .keyboardShortcut(.defaultAction)
         }

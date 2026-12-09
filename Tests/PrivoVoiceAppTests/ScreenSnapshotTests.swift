@@ -52,8 +52,13 @@ final class ScreenSnapshotTests: XCTestCase {
             Scene(name: "dashboard-empty", size: window) { try root(.dashboard, usage: false) },
             Scene(name: "models", size: window) { try root(.models) },
             Scene(name: "models-full", size: tall) { try root(.models) },
+            // The model in use near the top, to show its "In use" state.
+            Scene(name: "models-in-use", size: window) {
+                AnyView(RootView().environment(try SampleEnvironment.make(
+                    selection: .models, selectedModel: "parakeet-tdt-0.6b-v2")))
+            },
             Scene(name: "settings", size: window) { try root(.settings) },
-            Scene(name: "settings-full", size: CGSize(width: window.width, height: 1750)) { try root(.settings) },
+            Scene(name: "settings-full", size: CGSize(width: window.width, height: 2000)) { try root(.settings) },
             Scene(name: "onboarding-welcome", size: window) { try root(.dashboard, onboarding: true) },
             Scene(name: "onboarding-usecase", size: window) {
                 AnyView(OnboardingStepHost {

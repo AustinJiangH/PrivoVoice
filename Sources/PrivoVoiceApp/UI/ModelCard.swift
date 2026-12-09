@@ -13,24 +13,44 @@ struct ModelCard: View {
     @Environment(AppEnvironment.self) private var env
 
     @State private var confirmingDelete = false
+    @State private var showsLanguages = false
 
     private var isSelected: Bool { env.settings.selectedModelID == spec.id }
     private var installState: InstallState { env.downloader.state(for: spec) }
 
+    /// A row inside its section's card (the section draws the border and the
+    /// hairlines between rows): identity and facts on the left, the install
+    /// action on the right.
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.md) {
-            header
-            Text(spec.summary)
-                .font(Typeface.callout)
-                .foregroundStyle(Theme.textMuted)
-            badges
-            languageChips
-            Hairline()
-            actionRow
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: Theme.Space.lg) {
+                VStack(alignment: .leading, spacing: 6) {
+                    header
+                    Text(spec.summary)
+                        .font(Typeface.callout)
+                        .foregroundStyle(Theme.textMuted)
+                        .fixedSize(horizontal: false, vertical: true)
+                    HStack(spacing: Theme.Space.lg) {
+                        RatingBadge(label: "Speed", rating: spec.speed)
+                        RatingBadge(label: "Accuracy", rating: spec.accuracy)
+                    }
+                    .padding(.top, 2)
+                    facts
+                    if showsLanguages {
+                        languageList
+                            .transition(.opacity)
+                    }
+                    failureNote
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                actions
+                    .frame(minHeight: 28)
+            }
             languageRow
         }
-        .card(stroke: isSelected ? Theme.accent : Theme.border,
-              lineWidth: isSelected ? 1.5 : Theme.hairline)
+        .padding(.horizontal, Theme.Space.lg)
+        .padding(.vertical, 14)
+        .animation(Theme.Motion.base, value: showsLanguages)
     }
 
     // MARK: Header
@@ -38,51 +58,67 @@ struct ModelCard: View {
     private var header: some View {
         HStack(alignment: .center, spacing: Theme.Space.sm) {
             Text(spec.displayName)
-                .font(Typeface.cardTitle)
+                .font(Typeface.rowTitle)
                 .foregroundStyle(Theme.text)
+            if spec.streaming {
+                Chip(text: "Streaming", systemImage: "dot.radiowaves.left.and.right", tone: .accent)
+                    .help("Words appear while you speak")
+            }
             if let rank {
                 RankBadge(rank: rank)
             }
-            if isSelected {
-                Label("In use", systemImage: "checkmark.circle.fill")
-                    .labelStyle(TightLabelStyle())
-                    .font(Typeface.chip)
-                    .foregroundStyle(Theme.accentText)
-            }
-            Spacer()
-            Text(spec.parameters)
-                .font(Typeface.mono)
-                .foregroundStyle(Theme.textMuted)
         }
     }
 
-    // MARK: Badges
+    // MARK: Facts
 
-    private var badges: some View {
-        // Wrapping row of capability badges.
-        FlowLayout(spacing: 6) {
-            if spec.streaming {
-                CapabilityBadge(icon: "dot.radiowaves.left.and.right", text: "Streaming", tone: .accent)
-            } else {
-                CapabilityBadge(icon: "arrow.triangle.2.circlepath", text: "Re-transcribe")
-            }
-            RatingBadge(label: "Speed", rating: spec.speed)
-            RatingBadge(label: "Accuracy", rating: spec.accuracy)
-            CapabilityBadge(
-                icon: spec.maxAudioSeconds == nil ? "infinity" : "timer",
-                text: spec.audioLimitText)
-                .help(spec.audioLimitHelp)
-                .accessibilityElement(children: .combine)
-                .accessibilityHint(spec.audioLimitHelp)
-            CapabilityBadge(
-                icon: "globe",
-                text: spec.languages.count == 1 ? spec.languages[0].displayName : "\(spec.languages.count) languages")
-            CapabilityBadge(icon: "internaldrive", text: sizeText)
-            if let wer = spec.werLeaderboard {
-                CapabilityBadge(icon: "chart.bar", text: "WER \(String(format: "%.2f", wer))")
-            }
-            CapabilityBadge(icon: "doc.text", text: spec.weightsLicense)
+    /// Everything the card knows about the model, as one muted line.
+    private var facts: some View {
+        var items: [MetaLine.Fact] = []
+        if spec.languages.count == 1 {
+            items.append(MetaLine.Fact(spec.languages[0].displayName))
+        } else {
+            items.append(MetaLine.Fact("languages") {
+                Button {
+                    showsLanguages.toggle()
+                } label: {
+                    HStack(spacing: 2) {
+                        Text("\(spec.languages.count) languages")
+                        Image(systemName: showsLanguages ? "chevron.up" : "chevron.down")
+                            .font(.system(size: 8, weight: .semibold))
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(spec.languages.map(\.displayName).joined(separator: ", "))
+                .accessibilityLabel("\(spec.languages.count) languages")
+                .accessibilityHint(showsLanguages ? "Hides the list" : "Shows the list")
+            })
         }
+        items.append(MetaLine.Fact(sizeText))
+        items.append(MetaLine.Fact("limit") {
+            Text(spec.audioLimitText)
+                .help(spec.audioLimitHelp)
+                .accessibilityHint(spec.audioLimitHelp)
+        })
+        if !spec.streaming {
+            items.append(MetaLine.Fact("Re-transcribe"))
+        }
+        if let wer = spec.werLeaderboard {
+            items.append(MetaLine.Fact("WER \(String(format: "%.2f", wer))",
+                                       help: "Word error rate on the Open ASR Leaderboard (lower is better)"))
+        }
+        items.append(MetaLine.Fact("\(spec.parameters) params"))
+        items.append(MetaLine.Fact(spec.weightsLicense, help: "Licence of the model weights"))
+        return MetaLine(facts: items)
+    }
+
+    private var languageList: some View {
+        Text(spec.languages.map { "\($0.displayName) (\($0.code.uppercased()))" }.joined(separator: ", "))
+            .font(Typeface.caption)
+            .foregroundStyle(Theme.textMuted)
+            .fixedSize(horizontal: false, vertical: true)
+            .textSelection(.enabled)
     }
 
     private var sizeText: String {
@@ -90,49 +126,43 @@ struct ModelCard: View {
         return "≈ \(spec.approxSizeMB) MB"
     }
 
-    @ViewBuilder private var languageChips: some View {
-        if spec.languages.count > 1 {
-            FlowLayout(spacing: 4) {
-                ForEach(spec.languages.prefix(12)) { lang in
-                    Text(lang.code.uppercased())
-                        .font(.system(size: 9, weight: .semibold, design: .monospaced))
-                        .padding(.horizontal, 5).padding(.vertical, 2)
-                        .background(Theme.fillSecondary,
-                                    in: RoundedRectangle(cornerRadius: 4, style: .continuous))
-                        .foregroundStyle(Theme.textOnFill)
-                }
-                if spec.languages.count > 12 {
-                    Text("+\(spec.languages.count - 12)")
-                        .font(.system(size: 9, weight: .semibold))
-                        .foregroundStyle(Theme.textMuted)
-                }
-            }
+    @ViewBuilder private var failureNote: some View {
+        if case let .failed(message) = installState {
+            Label(message, systemImage: "exclamationmark.triangle")
+                .font(Typeface.caption)
+                .foregroundStyle(Tone.danger.ink)
+                .lineLimit(2)
+                .padding(.top, 2)
         }
     }
 
     // MARK: Actions
 
-    @ViewBuilder private var actionRow: some View {
-        HStack(spacing: 10) {
+    @ViewBuilder private var actions: some View {
+        HStack(spacing: Theme.Space.sm) {
             switch installState {
             case .installed:
-                Button {
-                    env.settings.selectedModelID = spec.id
-                } label: {
-                    Label(isSelected ? "Selected" : "Use this model",
-                          systemImage: isSelected ? "checkmark.circle.fill" : "circle")
+                if isSelected {
+                    Label("In use", systemImage: "checkmark.circle.fill")
+                        .labelStyle(TightLabelStyle())
+                        .font(.system(size: 12.5, weight: .medium))
+                        .foregroundStyle(Theme.accentText)
+                        .padding(.horizontal, 4)
+                        .accessibilityLabel("In use")
+                } else {
+                    Button("Use this model") {
+                        env.settings.selectedModelID = spec.id
+                    }
+                    .buttonStyle(.themed(.secondary, size: .small))
                 }
-                .buttonStyle(.themed(.primary))
-                .disabled(isSelected)
-
-                Spacer()
 
                 Button(role: .destructive) {
                     confirmingDelete = true
                 } label: {
                     Image(systemName: "trash")
+                        .font(.system(size: 12, weight: .regular))
                 }
-                .buttonStyle(.icon(.ghost, side: 30))
+                .buttonStyle(.icon(.ghost, side: 26))
                 .help("Delete this model from disk")
                 .accessibilityLabel("Delete this model from disk")
                 .confirmationDialog(
@@ -149,47 +179,41 @@ struct ModelCard: View {
                     ProgressView().controlSize(.small)
                     Text("Downloading…").font(Typeface.caption).foregroundStyle(Theme.textMuted)
                 } else {
-                    VStack(alignment: .leading, spacing: 6) {
+                    VStack(alignment: .trailing, spacing: 5) {
                         Text("Downloading… \(Int(fraction * 100))%")
                             .font(Typeface.metric)
                             .foregroundStyle(Theme.textMuted)
                         ThemedProgressBar(value: fraction)
+                            .frame(width: 120)
                             .accessibilityLabel("Downloading")
                     }
-                    .frame(maxWidth: 220)
                 }
-                Spacer()
                 Button("Cancel") { env.downloader.cancel(spec) }
-                    .buttonStyle(.themed(.secondary))
+                    .buttonStyle(.themed(.secondary, size: .small))
 
             case .installing:
                 ProgressView().controlSize(.small)
                 Text("Installing…").font(Typeface.caption).foregroundStyle(Theme.textMuted)
-                Spacer()
 
-            case let .failed(message):
-                VStack(alignment: .leading, spacing: 2) {
-                    Label("Failed", systemImage: "exclamationmark.triangle")
-                        .font(Typeface.caption.weight(.medium)).foregroundStyle(Tone.danger.ink)
-                    Text(message).font(.caption2).foregroundStyle(Theme.textMuted).lineLimit(2)
-                }
-                Spacer()
-                Button("Retry") { env.downloader.download(spec) }
-                    .buttonStyle(.themed(.primary))
+            case .failed:
                 importButton
+                Button("Retry") { env.downloader.download(spec) }
+                    .buttonStyle(.themed(.secondary, size: .small))
 
             case .notInstalled:
+                importButton
                 Button {
                     env.downloader.download(spec)
                 } label: {
-                    Label("Download", systemImage: "arrow.down.circle")
+                    Label("Download", systemImage: "arrow.down")
                 }
-                .buttonStyle(.themed(.primary))
+                // Soft, not green: a page of models would otherwise be a column
+                // of accent buttons; green stays for meaning (meters, "In use").
+                .buttonStyle(.themed(.secondary, size: .small))
                 .disabled(spec.download == nil)
-                importButton
-                Spacer()
             }
         }
+        .fixedSize()
     }
 
     /// The spoken-language picker, on the card of the model in use when it
@@ -199,6 +223,7 @@ struct ModelCard: View {
             VStack(alignment: .leading, spacing: 4) {
                 LanguagePicker(spec: spec)
                     .fixedSize()
+                    .font(Typeface.callout)
                 if spec.effectiveLanguage(forSetting: env.settings.localeIdentifier) == .autoDetect {
                     AutoDetectHelp()
                 }
@@ -208,7 +233,7 @@ struct ModelCard: View {
 
     private var importButton: some View {
         Button("Import…", action: importLocal)
-            .buttonStyle(.themed(.secondary))
+            .buttonStyle(.themed(.ghost, size: .small))
             .help("Install from a local .aimodel directory")
     }
 

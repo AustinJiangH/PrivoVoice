@@ -16,7 +16,7 @@ struct ModelsPane: View {
 
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: Theme.Space.xxl + 4) {
+            LazyVStack(alignment: .leading, spacing: 28) {
                 PageHeader("Models") {
                     HStack(spacing: Theme.Space.sm) {
                         searchField
@@ -26,7 +26,7 @@ struct ModelsPane: View {
                         } label: {
                             Image(systemName: "arrow.clockwise")
                         }
-                        .buttonStyle(.icon(.secondary, side: 30))
+                        .buttonStyle(.icon(.ghost, side: 30))
                         .help("Rescan the models folder")
                         .accessibilityLabel("Rescan the models folder")
                     }
@@ -46,9 +46,7 @@ struct ModelsPane: View {
                         .padding(.top, 40)
                 }
             }
-            .padding(.horizontal, Theme.Space.page)
-            .padding(.top, Theme.Space.sm)
-            .padding(.bottom, Theme.Space.page)
+            .pageColumn()
         }
         .navigationTitle("Models")
         .onAppear { env.store.refresh() }   // pick up assets added since launch
@@ -64,29 +62,40 @@ struct ModelsPane: View {
 
     // MARK: - Sections
 
+    /// A use case: its title and tagline above one bordered card that lists
+    /// its models, separated by hairlines.
     private func sectionView(_ section: UseCaseSection) -> some View {
-        VStack(alignment: .leading, spacing: Theme.Space.md) {
+        VStack(alignment: .leading, spacing: 10) {
             sectionHeader(section)
-            ForEach(section.entries) { entry in
-                ModelCard(spec: entry.spec, rank: entry.rank)
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(section.entries.enumerated()), id: \.element.id) { index, entry in
+                    if index > 0 {
+                        Hairline().padding(.horizontal, Theme.Space.lg)
+                    }
+                    ModelCard(spec: entry.spec, rank: entry.rank)
+                }
             }
+            .card(padding: 0)
         }
     }
 
     private func sectionHeader(_ section: UseCaseSection) -> some View {
-        HStack(spacing: Theme.Space.md) {
-            IconTile(systemImage: section.systemImage, side: 34)
-            VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 7) {
+                Image(systemName: lineGlyph(section.systemImage))
+                    .font(.system(size: 13, weight: .regular))
+                    .foregroundStyle(Theme.iconIdle)
+                    .accessibilityHidden(true)
                 Text(section.title)
-                    .font(Typeface.sectionTitle)
+                    .font(Typeface.cardTitle)
                     .foregroundStyle(Theme.text)
                     .accessibilityAddTraits(.isHeader)
-                Text(section.tagline)
-                    .font(Typeface.callout)
-                    .foregroundStyle(Theme.textMuted)
             }
-            Spacer(minLength: 0)
+            Text(section.tagline)
+                .font(Typeface.caption)
+                .foregroundStyle(Theme.textMuted)
         }
+        .padding(.horizontal, 2)
     }
 
     // MARK: - Header controls
@@ -112,9 +121,9 @@ struct ModelsPane: View {
                 .accessibilityLabel("Clear search")
             }
         }
-        .font(Typeface.body)
+        .font(Typeface.callout)
         .padding(.horizontal, 10)
-        .frame(width: 200, height: 30)
+        .frame(width: 190, height: 30)
         .filledInput(ring: searchFocused ? Theme.accent.opacity(0.7) : nil)
     }
 
@@ -136,8 +145,8 @@ struct ModelsPane: View {
         } label: {
             Label(languageFilter?.displayName ?? "All languages", systemImage: "globe")
                 .labelStyle(TightLabelStyle())
-                .font(Typeface.body.weight(.medium))
-                .foregroundStyle(Theme.textOnFill)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(Theme.text)
         }
         .menuStyle(.button)
         .buttonStyle(.themed(.secondary))

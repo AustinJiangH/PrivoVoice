@@ -20,7 +20,7 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
     }
     var systemImage: String {
         switch self {
-        case .dashboard: return "chart.bar.xaxis"
+        case .dashboard: return "chart.xyaxis.line"
         case .settings: return "gearshape"
         case .models: return "square.stack.3d.up"
         }
@@ -111,7 +111,7 @@ private struct Sidebar: View {
 
             header
                 .padding(.horizontal, 18)
-                .padding(.top, 10)
+                .padding(.top, 12)
                 .padding(.bottom, 18)
 
             nav
@@ -119,10 +119,9 @@ private struct Sidebar: View {
 
             Spacer(minLength: 12)
 
-            Hairline(color: Theme.sidebarBorder)
             StatusFooter()
-                .padding(.horizontal, 18)
-                .padding(.vertical, 14)
+                .padding(.horizontal, 20)
+                .padding(.bottom, 16)
         }
         .frame(maxHeight: .infinity, alignment: .top)
         .ignoresSafeArea(.container, edges: .top)
@@ -138,7 +137,7 @@ private struct Sidebar: View {
                 Image(nsImage: logo)
                     .renderingMode(.template)
                     .resizable()
-                    .frame(width: 22, height: 22)
+                    .frame(width: 24, height: 24)
                     .foregroundStyle(Theme.text)
                     .accessibilityHidden(true)
             }
@@ -146,12 +145,7 @@ private struct Sidebar: View {
                 .font(Typeface.brand)
                 .foregroundStyle(Theme.text)
             if AppInfo.isDevBuild {
-                Text("DEV")
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(Theme.textMuted)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .overlay(Capsule(style: .circular).strokeBorder(Theme.border, lineWidth: Theme.hairline))
+                DevBadge()
             }
             Spacer(minLength: 0)
         }
@@ -171,13 +165,6 @@ private struct Sidebar: View {
         .focusable()
         .focused($navFocused)
         .focusEffectDisabled()
-        .overlay {
-            if navFocused {
-                RoundedRectangle(cornerRadius: Theme.Radius.md, style: .continuous)
-                    .strokeBorder(Color(nsColor: .keyboardFocusIndicatorColor), lineWidth: 2)
-                    .padding(-3)
-            }
-        }
         .onMoveCommand { direction in
             let items = SidebarItem.allCases
             guard let index = items.firstIndex(of: env.route.selection) else { return }
@@ -202,16 +189,16 @@ private struct SidebarRow: View {
         Button(action: action) {
             HStack(spacing: 10) {
                 Image(systemName: item.systemImage)
-                    .font(.system(size: 14))
+                    .font(.system(size: 14, weight: .regular))
                     .foregroundStyle(isSelected ? Theme.navText : Theme.iconIdle)
                     .frame(width: 20)
                 Text(item.title)
-                    .font(isSelected ? Typeface.navSelected : Typeface.nav)
+                    .font(Typeface.nav)
                     .foregroundStyle(Theme.navText)
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 10)
-            .frame(height: 34)
+            .frame(height: 36)
             .background(
                 RoundedRectangle(cornerRadius: Theme.Radius.row, style: .continuous)
                     .fill(isSelected ? Theme.hover : hovered ? Theme.hover.opacity(0.6) : .clear))
@@ -250,30 +237,27 @@ enum BrandMark {
     }()
 }
 
-/// Live status + the model currently in use, under the navigation.
+/// The model in use and the live status, at the foot of the sidebar: a status
+/// dot, the model's name, and the dictation phase underneath.
 private struct StatusFooter: View {
     @Environment(AppEnvironment.self) private var env
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 8) {
-                StatusDot(color: env.appState.phase.statusColor)
+        HStack(spacing: 10) {
+            StatusDot(color: env.appState.phase.statusColor)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(inUseModel?.displayName ?? "No model selected")
+                    .font(.system(size: 12.5, weight: .medium))
+                    .foregroundStyle(inUseModel == nil ? Theme.textMuted : Theme.navText)
+                    .lineLimit(1)
                 Text(env.appState.statusLabel)
                     .font(Typeface.caption)
                     .foregroundStyle(Theme.textMuted)
-                Spacer(minLength: 0)
-            }
-            HStack(spacing: 6) {
-                Image(systemName: inUseModel == nil ? "cpu" : "checkmark.circle.fill")
-                    .imageScale(.small)
-                    .foregroundStyle(inUseModel == nil ? Theme.iconIdle : Theme.accentText)
-                Text(inUseModel?.displayName ?? "No model selected")
-                    .font(Typeface.caption.weight(inUseModel == nil ? .regular : .medium))
-                    .foregroundStyle(inUseModel == nil ? Theme.textMuted : Theme.text)
                     .lineLimit(1)
-                Spacer(minLength: 0)
             }
+            Spacer(minLength: 0)
         }
+        .accessibilityElement(children: .combine)
     }
 
     private var inUseModel: ModelSpec? {
