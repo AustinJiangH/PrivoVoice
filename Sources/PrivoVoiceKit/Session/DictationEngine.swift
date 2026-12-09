@@ -34,6 +34,19 @@ public protocol DictationEngine: Sendable {
         onPartial: @escaping @Sendable (String) -> Void
     ) async throws
 
+    /// `begin`, also reporting whether the speech model is loading:
+    /// `onModelLoading(true)` while a cold load / reload is in progress (the
+    /// only time the UI should say "Warming up"), `false` once it is ready.
+    /// Engines call it at least once per session with the current state.
+    func begin(
+        modelURL: URL,
+        backend: ModelBackend,
+        locale: Locale,
+        format: AudioStreamFormat,
+        onPartial: @escaping @Sendable (String) -> Void,
+        onModelLoading: @escaping @Sendable (Bool) -> Void
+    ) async throws
+
     /// Feed a chunk of mono Float32 audio at the `begin` sample rate.
     func feed(_ samples: [Float]) async
 
@@ -66,6 +79,17 @@ public protocol DictationEngine: Sendable {
 }
 
 public extension DictationEngine {
+    /// Engines (and test fakes) without a loading signal: report nothing, so
+    /// the session keeps its own warm/cold guess.
+    func begin(
+        modelURL: URL, backend: ModelBackend, locale: Locale, format: AudioStreamFormat,
+        onPartial: @escaping @Sendable (String) -> Void,
+        onModelLoading: @escaping @Sendable (Bool) -> Void
+    ) async throws {
+        try await begin(modelURL: modelURL, backend: backend, locale: locale, format: format,
+                        onPartial: onPartial)
+    }
+
     /// Formatting is optional; engines (and test fakes) that don't support it
     /// pass the transcript through unchanged.
     func format(text: String, modelPath: String, options: FormatterOptions) async throws -> String {

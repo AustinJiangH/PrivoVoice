@@ -201,20 +201,22 @@ public final class DictationController {
                     try await engine.begin(
                         modelURL: url, backend: spec.backend, locale: locale, format: format,
                         onPartial: { text in
-                            // Drop the engine's "[ preparing <model> … ]" warming
-                            // notice — it's status, not transcript, and its length
-                            // briefly expanded the live box. Filtered here so the
-                            // engine stays untouched.
-                            // (It does mean the model is loading, though.)
-                            if Self.isStatusPartial(text) {
-                                Task { @MainActor in appState.setModelWarming(true) }
-                                return
-                            }
+                            // Drop the engine's "[ preparing <model> … ]" notice:
+                            // it's status, not transcript (its length briefly
+                            // expanded the live box). Whether the model is
+                            // loading comes from `onModelLoading` below.
+                            if Self.isStatusPartial(text) { return }
                             // Real words: the model is up.
                             Task { @MainActor in
                                 appState.setModelWarming(false)
                                 appState.setPartial(text)
                             }
+                        },
+                        onModelLoading: { loading in
+                            // The engine's own answer — the model is (re)loading
+                            // or resident — replaces the session's initial guess.
+                            // "Warming up" shows only while something loads.
+                            Task { @MainActor in appState.setModelWarming(loading) }
                         })
                 } catch {
                     return error

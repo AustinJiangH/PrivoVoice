@@ -74,7 +74,8 @@ struct EngineHelper {
                         backend: resolved,
                         locale: Locale(identifier: locale),
                         format: AudioStreamFormat(sampleRate: sampleRate, channels: channels),
-                        onPartial: { text in out.send(.partial(text)) })
+                        onPartial: { text in out.send(.partial(text)) },
+                        onModelLoading: { loading in out.send(.modelLoading(loading)) })
                     out.send(.ready)
                 } catch {
                     out.send(.error("\(error)"))

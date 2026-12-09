@@ -62,6 +62,8 @@ let package = Package(
                 .product(name: "VoixfulGraniteSpeech5", package: "Voixful"),
                 .product(name: "VoixfulCohereTranscribe2", package: "Voixful"),
                 .product(name: "VoixfulFullContext", package: "Voixful"),
+                // Resident (warm, reusable) speech models: `loadResidentModel`.
+                .product(name: "VoixfulKit", package: "Voixful"),
                 // Optional final-transcript formatter (small on-device LLM).
                 .product(name: "MLXLLM", package: "mlx-swift-lm"),
                 .product(name: "MLXLMCommon", package: "mlx-swift-lm"),
