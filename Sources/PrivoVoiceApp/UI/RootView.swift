@@ -165,13 +165,6 @@ private struct Sidebar: View {
         .focusable()
         .focused($navFocused)
         .focusEffectDisabled()
-        .overlay {
-            if navFocused {
-                RoundedRectangle(cornerRadius: Theme.Radius.md, style: .continuous)
-                    .strokeBorder(Color(nsColor: .keyboardFocusIndicatorColor), lineWidth: 2)
-                    .padding(-3)
-            }
-        }
         .onMoveCommand { direction in
             let items = SidebarItem.allCases
             guard let index = items.firstIndex(of: env.route.selection) else { return }
