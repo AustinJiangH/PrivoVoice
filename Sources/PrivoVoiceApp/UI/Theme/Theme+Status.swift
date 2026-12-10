@@ -18,22 +18,12 @@ extension DictationPhase {
 }
 
 extension RecordingProgress {
-    /// HUD tint for the amplitude meter + timer, keyed to how close we are to the
-    /// active model's single-pass limit.
-    var tint: Color {
-        switch status {
-        case .over: return HUDTheme.danger
-        case .warning: return HUDTheme.warning
-        case .normal, .streaming: return HUDTheme.positive
-        }
-    }
+    /// HUD tint for the amplitude meter + timer. Always the calm "listening"
+    /// green: passing the model's single-pass window is not a problem (the audio
+    /// is segmented and everything is transcribed), so the colour never changes.
+    var tint: Color { HUDTheme.positive }
 
-    /// Color for the transient secondary label (near/over limit, minute mark).
-    var secondaryColor: Color {
-        switch status {
-        case .over: return HUDTheme.danger
-        case .warning: return HUDTheme.warning
-        case .normal, .streaming: return HUDTheme.warning   // minute-mark reminder
-        }
-    }
+    /// Color for the transient secondary note (segment count, minute mark) —
+    /// quiet secondary text, never a warning colour.
+    var secondaryColor: Color { Color(nsColor: .secondaryLabelColor) }
 }

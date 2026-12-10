@@ -11,7 +11,7 @@ public struct RecordingProgress: Equatable, Sendable {
         case streaming
         /// Comfortably within the window.
         case normal
-        /// Under 10s of headroom — the red-warning window.
+        /// Under 10s of headroom before the next segment starts.
         case warning
         /// Past the window; recording continues and the audio gets segmented.
         case over
@@ -61,16 +61,23 @@ public struct RecordingProgress: Equatable, Sendable {
         return Int(elapsed / 60)
     }
 
-    /// The transient message beside the lens (approaching/over the limit, or a
-    /// minute reminder), or `nil` when there's nothing to say. No countdown — we
-    /// just flag the limit, we don't tick down to it.
+    /// How many single-pass segments the recording spans so far (1 while within
+    /// the window). `nil` for an unbounded streaming model.
+    public var segmentCount: Int? {
+        guard let limit, limit > 0 else { return nil }
+        return Int(elapsed / limit) + 1
+    }
+
+    /// The transient note beside the lens: how many segments a long recording
+    /// will be transcribed in, or a minute reminder; `nil` when there's nothing
+    /// to say. Going past the single-pass window is normal — the audio is
+    /// segmented and everything is transcribed — so this is information, not a
+    /// warning, and nothing is said on the approach to the window.
     public var secondaryText: String? {
-        switch status {
-        case .over: return "over limit · will segment"
-        case .warning: return "near limit"
-        case .normal, .streaming:
-            return milestoneMinute.map { "\($0) min" }
+        if status == .over, let segmentCount {
+            return "\(segmentCount) segments"
         }
+        return milestoneMinute.map { "\($0) min" }
     }
 
     /// `m:ss`.

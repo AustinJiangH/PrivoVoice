@@ -234,7 +234,7 @@ final class RecordingProgressTests: XCTestCase {
     func testWarningUnderTenSeconds() {
         let p = RecordingProgress(elapsed: 32, limit: 40)   // 8s from the limit
         XCTAssertEqual(p.status, .warning)
-        XCTAssertEqual(p.secondaryText, "near limit")       // no numeric countdown
+        XCTAssertNil(p.secondaryText)                         // nothing said on the approach
         XCTAssertEqual(p.centerText, "0:32")                // elapsed, not remaining
     }
 
@@ -248,7 +248,9 @@ final class RecordingProgressTests: XCTestCase {
         XCTAssertEqual(p.status, .over)
         XCTAssertEqual(p.fraction, 1)                       // ring full, clamped
         XCTAssertEqual(p.centerText, "0:45")                // still counts up
-        XCTAssertEqual(p.secondaryText, "over limit · will segment")
+        XCTAssertEqual(p.secondaryText, "2 segments")
+        XCTAssertEqual(RecordingProgress(elapsed: 85, limit: 40).secondaryText, "3 segments")
+        XCTAssertNil(RecordingProgress(elapsed: 85, limit: nil).segmentCount)
     }
 
     func testMinuteMilestoneFlash() {
