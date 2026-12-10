@@ -4,6 +4,13 @@
 // `.aimodel` directory. `ModelStore` enumerates what's present, resolves paths
 // for the dictation controller, reports on-disk sizes, and deletes assets.
 // `@Observable` so the Models page reflects installs/deletes live.
+//
+// Superseded builds: a spec's `legacyAssetNames` are the directories older
+// releases installed it under. Those are never treated as installed (the
+// engine can't load them); a model with only a legacy build on disk is
+// reported by `needsUpdate` so the UI offers the new download, and the
+// legacy directory is removed once the new build is in place or the model
+// is deleted.
 
 import Foundation
 import Observation
@@ -15,6 +22,9 @@ public final class ModelStore {
     public private(set) var installedIDs: Set<String> = []
     /// On-disk byte size per installed id (best-effort; 0 if unknown).
     public private(set) var sizes: [String: Int64] = [:]
+    /// Catalog ids with only a superseded build on disk (see `legacyAssetNames`):
+    /// not installed, but the user had the model — the UI offers an update.
+    public private(set) var outdatedIDs: Set<String> = []
 
     private var settings: AppSettings
 
@@ -32,31 +42,56 @@ public final class ModelStore {
         installedIDs.contains(spec.id)
     }
 
+    /// The model was installed by an earlier release whose build this version
+    /// can't use: it must be downloaded again before it can be used.
+    public func needsUpdate(_ spec: ModelSpec) -> Bool {
+        outdatedIDs.contains(spec.id)
+    }
+
+    /// Where the superseded builds of `spec` would sit under the models dir.
+    public func legacyInstallURLs(for spec: ModelSpec) -> [URL] {
+        spec.legacyAssetNames.map {
+            settings.modelsDirectory.appending(path: $0, directoryHint: .isDirectory)
+        }
+    }
+
+    /// Remove any superseded builds of `spec` (after the new one is installed,
+    /// or when the user deletes the model). Best-effort; refreshes the state.
+    public func removeLegacyAssets(for spec: ModelSpec) {
+        let fm = FileManager.default
+        for url in legacyInstallURLs(for: spec) where fm.fileExists(atPath: url.path) {
+            try? fm.removeItem(at: url)
+        }
+        refresh()
+    }
+
     /// Re-scan the models directory. Cheap; call after install/delete or when the
     /// directory setting changes.
     public func refresh() {
         var present: Set<String> = []
+        var outdated: Set<String> = []
         var newSizes: [String: Int64] = [:]
-        let fm = FileManager.default
         for spec in ModelCatalog.all {
             let url = installURL(for: spec)
-            var isDir: ObjCBool = false
-            if fm.fileExists(atPath: url.path, isDirectory: &isDir), isDir.boolValue, Self.looksValid(url) {
+            if Self.isAssetDirectory(url) {
                 present.insert(spec.id)
                 newSizes[spec.id] = Self.directorySize(url)
+            } else if legacyInstallURLs(for: spec).contains(where: Self.isAssetDirectory) {
+                outdated.insert(spec.id)
             }
         }
         installedIDs = present
+        outdatedIDs = outdated
         sizes = newSizes
     }
 
-    /// Remove an installed asset from disk.
+    /// Remove an installed asset from disk, along with any superseded build.
     public func delete(_ spec: ModelSpec) throws {
         let url = installURL(for: spec)
         if FileManager.default.fileExists(atPath: url.path) {
             try FileManager.default.removeItem(at: url)
         }
-        refresh()
+        removeLegacyAssets(for: spec)   // also refreshes
     }
 
     /// Human-readable installed size, or `nil` if not installed.
@@ -66,6 +101,12 @@ public final class ModelStore {
     }
 
     // MARK: Validation / sizing
+
+    private static func isAssetDirectory(_ url: URL) -> Bool {
+        var isDir: ObjCBool = false
+        return FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir)
+            && isDir.boolValue && looksValid(url)
+    }
 
     /// A converted `.aimodel` is a non-empty directory. We don't hard-require a
     /// specific inner file (the layout varies per backend); a directory with any

@@ -191,4 +191,60 @@ final class ModelStoreTests: XCTestCase {
         try store.delete(spec)
         XCTAssertFalse(store.isInstalled(spec))
     }
+
+    /// Every catalog row that ships a new build names the 0.5 asset it
+    /// replaces, so an existing install is recognized as outdated.
+    func testPalette4BuildsAreListedAsLegacy() throws {
+        for spec in ModelCatalog.all where spec.backend != .cohere2 {
+            XCTAssertTrue(spec.assetName.hasSuffix("-v2.aimodel"), spec.id)
+            XCTAssertEqual(spec.legacyAssetNames, ["\(spec.id)-palette4.aimodel"], spec.id)
+        }
+        let nemotron = try XCTUnwrap(ModelCatalog.spec(id: "nemotron-speech-streaming-en-0.6b"))
+        XCTAssertEqual(nemotron.assetName, "nemotron-speech-streaming-en-0.6b-v2.aimodel")
+        XCTAssertEqual(nemotron.approxSizeMB, 858)
+    }
+
+    /// A palette4 build left by 0.5 is not "installed" (the engine can't load
+    /// it) but is reported as needing an update; installing the new build or
+    /// deleting the model removes it.
+    @MainActor
+    func testLegacyBuildIsOutdatedNotInstalled() throws {
+        let fm = FileManager.default
+        let dir = fm.temporaryDirectory.appending(path: "voixful-models-\(UUID().uuidString)")
+        defer { try? fm.removeItem(at: dir) }
+        let s = AppSettings(storeURL: fm.temporaryDirectory
+            .appending(path: "voixful-test-\(UUID().uuidString)/settings.json"))
+        s.modelsDirectory = dir
+        let store = ModelStore(settings: s)
+        let spec = try XCTUnwrap(ModelCatalog.spec(id: "canary-qwen-2.5b"))
+
+        let legacy = dir.appending(path: "canary-qwen-2.5b-palette4.aimodel", directoryHint: .isDirectory)
+        try fm.createDirectory(at: legacy, withIntermediateDirectories: true)
+        try Data("x".utf8).write(to: legacy.appending(path: "main.mlirb"))
+        store.refresh()
+        XCTAssertFalse(store.isInstalled(spec))
+        XCTAssertTrue(store.needsUpdate(spec))
+        XCTAssertNil(store.formattedSize(for: spec))
+
+        // The new build arrives: installed, no longer outdated, old one removed.
+        let asset = store.installURL(for: spec)
+        try fm.createDirectory(at: asset, withIntermediateDirectories: true)
+        try Data("x".utf8).write(to: asset.appending(path: "main.mlirb"))
+        store.refresh()
+        XCTAssertTrue(store.isInstalled(spec))
+        XCTAssertFalse(store.needsUpdate(spec))
+        store.removeLegacyAssets(for: spec)
+        XCTAssertFalse(fm.fileExists(atPath: legacy.path))
+        XCTAssertTrue(store.isInstalled(spec))
+
+        // Deleting an outdated model removes the legacy build too.
+        try fm.removeItem(at: asset)
+        try fm.createDirectory(at: legacy, withIntermediateDirectories: true)
+        try Data("x".utf8).write(to: legacy.appending(path: "main.mlirb"))
+        store.refresh()
+        XCTAssertTrue(store.needsUpdate(spec))
+        try store.delete(spec)
+        XCTAssertFalse(fm.fileExists(atPath: legacy.path))
+        XCTAssertFalse(store.needsUpdate(spec))
+    }
 }

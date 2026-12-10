@@ -137,7 +137,13 @@ public final class DictationController {
     public func start() {
         guard active == nil, !finalizing else { return }
         guard let (spec, url) = resolveModel() else {
-            appState.lastError = "Select and install a model in the Models tab first."
+            if let selected = settings.selectedModelID.flatMap(ModelCatalog.spec(id:)),
+               store.needsUpdate(selected) {
+                appState.lastError = "\(selected.displayName) has a new build that this version "
+                    + "needs — update it in the Models tab."
+            } else {
+                appState.lastError = "Select and install a model in the Models tab first."
+            }
             return
         }
 

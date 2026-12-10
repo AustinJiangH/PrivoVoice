@@ -40,6 +40,18 @@ final class ModelRegistryBridgeTests: XCTestCase {
             XCTAssertEqual(spec.werLeaderboard, entry.wer,
                            "\(spec.id): werLeaderboard drifted from models.json")
 
+            // Download size shown on the card.
+            XCTAssertEqual(spec.approxSizeMB, entry.convertedSizeMB,
+                           "\(spec.id): approxSizeMB drifted from models.json convertedSizeMB")
+
+            // Speed pips are the registry's 0–10 speed bucketed: 9+ excellent,
+            // 6–8 good, lower fair.
+            let speed: Rating = entry.speed >= 9 ? .excellent : entry.speed >= 6 ? .good : .fair
+            XCTAssertEqual(spec.speed, speed, "\(spec.id): speed drifted from models.json (\(entry.speed))")
+
+            // A superseded build is never the current asset name.
+            XCTAssertFalse(spec.legacyAssetNames.contains(spec.assetName), spec.id)
+
             // Single-pass window must match the registry's value for this id.
             XCTAssertEqual(spec.singlePassWindowSeconds, entry.singlePassWindowSeconds,
                            "\(spec.id): singlePassWindowSeconds drifted from models.json")

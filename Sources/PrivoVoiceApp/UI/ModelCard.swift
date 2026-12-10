@@ -17,6 +17,10 @@ struct ModelCard: View {
 
     private var isSelected: Bool { env.settings.selectedModelID == spec.id }
     private var installState: InstallState { env.downloader.state(for: spec) }
+    /// Installed by an earlier release in a build this version can't load.
+    private var needsUpdate: Bool {
+        installState == .notInstalled && env.store.needsUpdate(spec)
+    }
 
     /// A row inside its section's card (the section draws the border and the
     /// hairlines between rows): identity and facts on the left, the install
@@ -40,6 +44,7 @@ struct ModelCard: View {
                         languageList
                             .transition(.opacity)
                     }
+                    updateNote
                     failureNote
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -109,6 +114,10 @@ struct ModelCard: View {
                                        help: "Word error rate on the Open ASR Leaderboard (lower is better)"))
         }
         items.append(MetaLine.Fact("\(spec.parameters) params"))
+        if let released = spec.releaseMonthText {
+            items.append(MetaLine.Fact("Released \(released)",
+                                       help: "When the original model was first published"))
+        }
         items.append(MetaLine.Fact(spec.weightsLicense, help: "Licence of the model weights"))
         return MetaLine(facts: items)
     }
@@ -124,6 +133,18 @@ struct ModelCard: View {
     private var sizeText: String {
         if let installed = env.store.formattedSize(for: spec) { return installed }
         return "≈ \(spec.approxSizeMB) MB"
+    }
+
+    @ViewBuilder private var updateNote: some View {
+        if needsUpdate {
+            Label("A new, faster build replaces the one you have installed, which this "
+                  + "version can no longer use. Update to keep using this model.",
+                  systemImage: "arrow.triangle.2.circlepath")
+                .font(Typeface.caption)
+                .foregroundStyle(Theme.textMuted)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 2)
+        }
     }
 
     @ViewBuilder private var failureNote: some View {
@@ -156,23 +177,7 @@ struct ModelCard: View {
                     .buttonStyle(.themed(.secondary, size: .small))
                 }
 
-                Button(role: .destructive) {
-                    confirmingDelete = true
-                } label: {
-                    Image(systemName: "trash")
-                        .font(.system(size: 12, weight: .regular))
-                }
-                .buttonStyle(.icon(.ghost, side: 26))
-                .help("Delete this model from disk")
-                .accessibilityLabel("Delete this model from disk")
-                .confirmationDialog(
-                    "Delete \(spec.displayName)?",
-                    isPresented: $confirmingDelete, titleVisibility: .visible
-                ) {
-                    Button("Delete", role: .destructive, action: delete)
-                } message: {
-                    Text("Removes the downloaded asset. You can re-download it later.")
-                }
+                deleteButton
 
             case let .downloading(fraction):
                 if fraction < 0 {
@@ -202,10 +207,13 @@ struct ModelCard: View {
 
             case .notInstalled:
                 importButton
+                if needsUpdate {
+                    deleteButton
+                }
                 Button {
                     env.downloader.download(spec)
                 } label: {
-                    Label("Download", systemImage: "arrow.down")
+                    Label(needsUpdate ? "Update" : "Download", systemImage: "arrow.down")
                 }
                 // Soft, not green: a page of models would otherwise be a column
                 // of accent buttons; green stays for meaning (meters, "In use").
@@ -228,6 +236,26 @@ struct ModelCard: View {
                     AutoDetectHelp()
                 }
             }
+        }
+    }
+
+    private var deleteButton: some View {
+        Button(role: .destructive) {
+            confirmingDelete = true
+        } label: {
+            Image(systemName: "trash")
+                .font(.system(size: 12, weight: .regular))
+        }
+        .buttonStyle(.icon(.ghost, side: 26))
+        .help(needsUpdate ? "Delete the old build from disk" : "Delete this model from disk")
+        .accessibilityLabel(needsUpdate ? "Delete the old build from disk" : "Delete this model from disk")
+        .confirmationDialog(
+            "Delete \(spec.displayName)?",
+            isPresented: $confirmingDelete, titleVisibility: .visible
+        ) {
+            Button("Delete", role: .destructive, action: delete)
+        } message: {
+            Text("Removes the downloaded asset. You can re-download it later.")
         }
     }
 

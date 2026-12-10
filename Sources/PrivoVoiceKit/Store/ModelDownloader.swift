@@ -87,7 +87,8 @@ public final class ModelDownloader {
                     try await self.downloadHuggingFace(spec: spec, repo: repo, revision: revision)
                 }
                 self.states[spec.id] = .installed
-                self.store.refresh()
+                // The new build is in place: drop a superseded one (also refreshes).
+                self.store.removeLegacyAssets(for: spec)
             } catch where Task.isCancelled || error is CancellationError {
                 // cancel() already set .notInstalled. URLSession reports a
                 // cancelled transfer as URLError(.cancelled), not
@@ -119,7 +120,7 @@ public final class ModelDownloader {
                 if fm.fileExists(atPath: dest.path) { try fm.removeItem(at: dest) }
                 try fm.moveItem(at: staging, to: dest)
                 self.states[spec.id] = .installed
-                self.store.refresh()
+                self.store.removeLegacyAssets(for: spec)   // also refreshes
             } catch {
                 try? fm.removeItem(at: staging)   // don't litter on failure
                 self.states[spec.id] = .failed(Self.friendly(error))
