@@ -109,6 +109,10 @@ struct ModelCard: View {
                                        help: "Word error rate on the Open ASR Leaderboard (lower is better)"))
         }
         items.append(MetaLine.Fact("\(spec.parameters) params"))
+        if let released = spec.releaseMonthText {
+            items.append(MetaLine.Fact("Released \(released)",
+                                       help: "When the original model was first published"))
+        }
         items.append(MetaLine.Fact(spec.weightsLicense, help: "Licence of the model weights"))
         return MetaLine(facts: items)
     }

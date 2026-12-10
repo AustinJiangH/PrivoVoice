@@ -101,4 +101,14 @@ final class CohereTranscribe2FactoryTests: XCTestCase {
             modelURL: missingAsset, backend: .cohere2, locale: .autoDetect)
         XCTAssertTrue(transcriber.locale.isAutoDetect)
     }
+
+    /// Every catalog model carries a valid upstream release day, not in the future.
+    func testEveryModelHasReleaseDate() throws {
+        for spec in ModelCatalog.all {
+            let date = try XCTUnwrap(spec.releaseDateValue, "\(spec.id): missing or malformed releaseDate")
+            XCTAssertLessThan(date, Date(), "\(spec.id): releaseDate is in the future")
+            XCTAssertNotNil(spec.releaseMonthText)
+        }
+        XCTAssertEqual(ModelCatalog.all.first { $0.id == "cohere-transcribe-2.0" }?.releaseDate, "2026-12-04")
+    }
 }

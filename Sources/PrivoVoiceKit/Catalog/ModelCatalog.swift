@@ -69,13 +69,16 @@ public struct ModelSpec: Identifiable, Sendable, Hashable {
     public let summary: String
     /// Where to auto-download from; `nil` ⇒ install by importing a local asset.
     public let download: DownloadSource?
+    /// Day the upstream model was first published (`YYYY-MM-DD`, the creation
+    /// date of `upstreamRepo` on Hugging Face) — not the date of our conversion.
+    public let releaseDate: String?
 
     public init(
         id: String, displayName: String, backend: ModelBackend, upstreamRepo: String,
         assetName: String, parameters: String, approxSizeMB: Int, languages: [LanguageTag],
         streaming: Bool, speed: Rating, accuracy: Rating, weightsLicense: String,
         werLeaderboard: Double?, maxAudioSeconds: Double?, summary: String,
-        download: DownloadSource?
+        download: DownloadSource?, releaseDate: String? = nil
     ) {
         self.id = id; self.displayName = displayName; self.backend = backend
         self.upstreamRepo = upstreamRepo; self.assetName = assetName
@@ -84,6 +87,7 @@ public struct ModelSpec: Identifiable, Sendable, Hashable {
         self.accuracy = accuracy; self.weightsLicense = weightsLicense
         self.werLeaderboard = werLeaderboard; self.maxAudioSeconds = maxAudioSeconds
         self.summary = summary; self.download = download
+        self.releaseDate = releaseDate
     }
 
     /// Longest audio this model transcribes in ONE pass (16 kHz seconds), sourced
@@ -92,6 +96,20 @@ public struct ModelSpec: Identifiable, Sendable, Hashable {
     /// a HUD countdown to the next re-transcribe boundary — NOT a dictation cap.
     /// `nil` for streaming backends (Nemotron), which have no window.
     public var singlePassWindowSeconds: Double? { backend.singlePassWindowSeconds }
+
+    /// `releaseDate` as a `Date` (midnight UTC), or nil when absent/malformed.
+    public var releaseDateValue: Date? {
+        guard let releaseDate else { return nil }
+        return try? Date.ISO8601FormatStyle(timeZone: .gmt).year().month().day().parse(releaseDate)
+    }
+
+    /// Month and year of the upstream release for display, e.g. "Dec 2026".
+    public var releaseMonthText: String? {
+        guard let date = releaseDateValue else { return nil }
+        var style = Date.FormatStyle(date: .omitted, time: .omitted).month(.abbreviated).year()
+        style.timeZone = .gmt
+        return date.formatted(style)
+    }
 }
 
 /// The 25 European locales Parakeet v3 covers (README: "European incl. …").
@@ -143,7 +161,8 @@ public enum ModelCatalog {
             werLeaderboard: 5.73,
             maxAudioSeconds: nil,   // streaming: unbounded (caches across the utterance)
             summary: "Lowest-latency dictation — words appear while you speak.",
-            download: .huggingFace(repo: "\(hfOrg)/voixful-nemotron-speech-streaming-en-0.6b", revision: "main")
+            download: .huggingFace(repo: "\(hfOrg)/voixful-nemotron-speech-streaming-en-0.6b", revision: "main"),
+            releaseDate: "2025-12-17"
         ),
         ModelSpec(
             id: "nemotron-3.5-asr-streaming-0.6b",
@@ -161,7 +180,8 @@ public enum ModelCatalog {
             werLeaderboard: nil,
             maxAudioSeconds: nil,   // streaming: unbounded
             summary: "Streaming dictation in 28 languages — words appear while you speak. Use the English Nemotron for English.",
-            download: .huggingFace(repo: "\(hfOrg)/voixful-nemotron-3.5-asr-streaming-0.6b", revision: "main")
+            download: .huggingFace(repo: "\(hfOrg)/voixful-nemotron-3.5-asr-streaming-0.6b", revision: "main"),
+            releaseDate: "2026-05-15"
         ),
         ModelSpec(
             id: "parakeet-tdt-0.6b-v2",
@@ -179,7 +199,8 @@ public enum ModelCatalog {
             werLeaderboard: 5.39,
             maxAudioSeconds: 1440,   // 24 min single pass, full attention (HF model card)
             summary: "Smallest footprint, fastest passes, best English accuracy of the small tier.",
-            download: .huggingFace(repo: "\(hfOrg)/voixful-parakeet-tdt-0.6b-v2", revision: "main")
+            download: .huggingFace(repo: "\(hfOrg)/voixful-parakeet-tdt-0.6b-v2", revision: "main"),
+            releaseDate: "2025-04-15"
         ),
         ModelSpec(
             id: "parakeet-tdt-0.6b-v3",
@@ -197,7 +218,8 @@ public enum ModelCatalog {
             werLeaderboard: 5.66,
             maxAudioSeconds: 1440,   // 24 min default (HF card); ~3 h possible with local attention
             summary: "25 European languages, fast passes.",
-            download: .huggingFace(repo: "\(hfOrg)/voixful-parakeet-tdt-0.6b-v3", revision: "main")
+            download: .huggingFace(repo: "\(hfOrg)/voixful-parakeet-tdt-0.6b-v3", revision: "main"),
+            releaseDate: "2025-08-04"
         ),
         ModelSpec(
             id: "granite-speech-4.1-2b-nar",
@@ -215,7 +237,8 @@ public enum ModelCatalog {
             werLeaderboard: 4.95,
             maxAudioSeconds: 30,   // conservative: no official max; caller should chunk long audio
             summary: "Best accuracy we ship; strong live + file balance. No decode loop.",
-            download: .huggingFace(repo: "\(hfOrg)/voixful-granite-speech-4.1-2b-nar", revision: "main")
+            download: .huggingFace(repo: "\(hfOrg)/voixful-granite-speech-4.1-2b-nar", revision: "main"),
+            releaseDate: "2026-03-10"
         ),
         ModelSpec(
             id: "granite-speech-5.0-470m-turboctc",
@@ -233,7 +256,8 @@ public enum ModelCatalog {
             werLeaderboard: 5.00,
             maxAudioSeconds: 30,   // largest exported window (~30.7 s); longer audio is segmented
             summary: "Near-best accuracy at Parakeet size — lowercase, no punctuation (pair with auto-polish).",
-            download: .huggingFace(repo: "\(hfOrg)/voixful-granite-speech-5.0-470m-turboctc", revision: "main")
+            download: .huggingFace(repo: "\(hfOrg)/voixful-granite-speech-5.0-470m-turboctc", revision: "main"),
+            releaseDate: "2026-08-04"
         ),
         // Cohere Transcribe (03-2026) is intentionally NOT listed: the upstream
         // checkpoint is access-gated by CohereLabs, so we don't redistribute it.
@@ -255,7 +279,8 @@ public enum ModelCatalog {
             werLeaderboard: 5.06,
             maxAudioSeconds: 40,   // trained max 40 s; segment beyond that (HF model card)
             summary: "Best punctuation + casing. Prefer for files over live dictation.",
-            download: .huggingFace(repo: "\(hfOrg)/voixful-canary-qwen-2.5b", revision: "main")
+            download: .huggingFace(repo: "\(hfOrg)/voixful-canary-qwen-2.5b", revision: "main"),
+            releaseDate: "2025-06-26"
         ),
         ModelSpec(
             id: "granite-speech-5.0-2b",
@@ -273,7 +298,8 @@ public enum ModelCatalog {
             werLeaderboard: 5.06,
             maxAudioSeconds: 36,   // largest exported window; longer audio is segmented
             summary: "Punctuated, capitalized text in six languages with automatic language detection.",
-            download: .huggingFace(repo: "\(hfOrg)/voixful-granite-speech-5.0-2b", revision: "main")
+            download: .huggingFace(repo: "\(hfOrg)/voixful-granite-speech-5.0-2b", revision: "main"),
+            releaseDate: "2026-10-07"
         ),
         ModelSpec(
             id: "qwen3-asr-0.6b",
@@ -291,7 +317,8 @@ public enum ModelCatalog {
             werLeaderboard: nil,
             maxAudioSeconds: 30,   // fixed 30 s audio window; longer audio is segmented
             summary: "Small multilingual model (Chinese, Japanese, Korean and more) at a modest footprint.",
-            download: .huggingFace(repo: "\(hfOrg)/voixful-qwen3-asr-0.6b", revision: "main")
+            download: .huggingFace(repo: "\(hfOrg)/voixful-qwen3-asr-0.6b", revision: "main"),
+            releaseDate: "2026-01-28"
         ),
         ModelSpec(
             id: "qwen3-asr-1.7b",
@@ -309,7 +336,8 @@ public enum ModelCatalog {
             werLeaderboard: 5.76,
             maxAudioSeconds: 30,   // fixed 30 s audio window; longer audio is segmented
             summary: "Most accurate multilingual model we ship; slower passes, better for longer dictation.",
-            download: .huggingFace(repo: "\(hfOrg)/voixful-qwen3-asr-1.7b", revision: "main")
+            download: .huggingFace(repo: "\(hfOrg)/voixful-qwen3-asr-1.7b", revision: "main"),
+            releaseDate: "2026-01-28"
         ),
         ModelSpec(
             id: "cohere-transcribe-2.0-nano",
@@ -327,7 +355,8 @@ public enum ModelCatalog {
             werLeaderboard: 5.77,
             maxAudioSeconds: 35,   // largest exported window; longer audio is segmented
             summary: "Small, quick and punctuated in 14 languages. Can detect the language on its own.",
-            download: .huggingFace(repo: "\(hfOrg)/voixful-cohere-transcribe-2.0-nano", revision: "main")
+            download: .huggingFace(repo: "\(hfOrg)/voixful-cohere-transcribe-2.0-nano", revision: "main"),
+            releaseDate: "2026-12-04"
         ),
         ModelSpec(
             id: "cohere-transcribe-2.0",
@@ -345,7 +374,8 @@ public enum ModelCatalog {
             werLeaderboard: 4.97,
             maxAudioSeconds: 35,   // largest exported window; longer audio is segmented
             summary: "High accuracy in 14 languages, punctuated. Can detect the language on its own.",
-            download: .huggingFace(repo: "\(hfOrg)/voixful-cohere-transcribe-2.0", revision: "main")
+            download: .huggingFace(repo: "\(hfOrg)/voixful-cohere-transcribe-2.0", revision: "main"),
+            releaseDate: "2026-12-04"
         ),
         // Whisper — the four middle-to-best checkpoints by WER. English-only here:
         // the engine's WhisperEngine.supportedLocales is en-US, and non-English is
@@ -366,7 +396,8 @@ public enum ModelCatalog {
             werLeaderboard: 9.8,
             maxAudioSeconds: 30,   // Whisper's hard 30 s single-pass window
             summary: "Compact Whisper; solid English accuracy at a modest footprint.",
-            download: .huggingFace(repo: "\(hfOrg)/voixful-whisper-small", revision: "main")
+            download: .huggingFace(repo: "\(hfOrg)/voixful-whisper-small", revision: "main"),
+            releaseDate: "2022-09-26"
         ),
         ModelSpec(
             id: "whisper-medium",
@@ -384,7 +415,8 @@ public enum ModelCatalog {
             werLeaderboard: 8.6,
             maxAudioSeconds: 30,   // Whisper's hard 30 s single-pass window
             summary: "Larger Whisper; better English accuracy than Small.",
-            download: .huggingFace(repo: "\(hfOrg)/voixful-whisper-medium", revision: "main")
+            download: .huggingFace(repo: "\(hfOrg)/voixful-whisper-medium", revision: "main"),
+            releaseDate: "2022-09-26"
         ),
         ModelSpec(
             id: "whisper-large-v3-turbo",
@@ -402,7 +434,8 @@ public enum ModelCatalog {
             werLeaderboard: 7.83,
             maxAudioSeconds: 30,   // Whisper's hard 30 s single-pass window
             summary: "Near-large accuracy with a lighter, faster decoder.",
-            download: .huggingFace(repo: "\(hfOrg)/voixful-whisper-large-v3-turbo", revision: "main")
+            download: .huggingFace(repo: "\(hfOrg)/voixful-whisper-large-v3-turbo", revision: "main"),
+            releaseDate: "2024-10-01"
         ),
         ModelSpec(
             id: "whisper-large-v3",
@@ -420,7 +453,8 @@ public enum ModelCatalog {
             werLeaderboard: 7.44,
             maxAudioSeconds: 30,   // Whisper's hard 30 s single-pass window
             summary: "Best Whisper English accuracy; heaviest of the four.",
-            download: .huggingFace(repo: "\(hfOrg)/voixful-whisper-large-v3", revision: "main")
+            download: .huggingFace(repo: "\(hfOrg)/voixful-whisper-large-v3", revision: "main"),
+            releaseDate: "2023-11-07"
         ),
     ]
 
