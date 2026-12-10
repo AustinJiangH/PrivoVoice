@@ -40,6 +40,7 @@
     "Push-to-talk dictation into any macOS app",
     "Live transcription HUD",
     "Choice of on-device speech models (0.24B–2.5B) with multi-language support and automatic language detection",
+    "GPU-accelerated: a 10-second dictation transcribes in about 30–130 ms on most models",
     "Optional on-device AI transcript polish: removes filler words, applies spoken self-corrections, formats spoken lists",
     "Local usage dashboard with charts",
     "100% offline — no audio or text ever sent to a server, no account"
@@ -250,6 +251,36 @@ tailwind.config = {
         The Models tab — compare speed, accuracy, and languages at a glance, then download the one that fits.
       </figcaption>
     </figure>
+
+    <!-- Speed: measured warm passes on an M5 Pro (Voixful 0.7.0, README "Speed against MLX") -->
+    <div class="rv mt-16 max-w-2xl">
+      <p class="text-sm font-bold uppercase tracking-widest text-flame">Speed</p>
+      <h2 class="mt-2 text-3xl sm:text-4xl font-black tracking-tight">Done before you lift your finger</h2>
+      <p class="mt-3 text-lg text-ink/60 dark:text-cream/60">Every model runs on your Mac's GPU. Ten seconds of speech takes a few hundredths of a second to transcribe, and of the 15 models that also have an MLX build, 13 are faster than it.</p>
+    </div>
+    <div class="mt-8 grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
+      <div class="rv rounded-3xl bg-panel dark:bg-coal p-6 shadow-card ring-1 ring-ink/5 dark:ring-cream/10">
+        <p class="text-4xl font-black tracking-tight text-flame">33&nbsp;ms</p>
+        <p class="mt-2 font-bold">Parakeet v2</p>
+        <p class="mt-1 text-sm text-ink/60 dark:text-cream/60">MLX: 85 ms</p>
+      </div>
+      <div class="rv rv-d1 rounded-3xl bg-panel dark:bg-coal p-6 shadow-card ring-1 ring-ink/5 dark:ring-cream/10">
+        <p class="text-4xl font-black tracking-tight text-flame">47&nbsp;ms</p>
+        <p class="mt-2 font-bold">Nemotron English</p>
+        <p class="mt-1 text-sm text-ink/60 dark:text-cream/60">MLX: 223 ms</p>
+      </div>
+      <div class="rv rv-d2 rounded-3xl bg-panel dark:bg-coal p-6 shadow-card ring-1 ring-ink/5 dark:ring-cream/10">
+        <p class="text-4xl font-black tracking-tight text-flame">55&nbsp;ms</p>
+        <p class="mt-2 font-bold">Cohere Transcribe 2 Nano</p>
+        <p class="mt-1 text-sm text-ink/60 dark:text-cream/60">MLX: 59 ms</p>
+      </div>
+      <div class="rv rv-d2 rounded-3xl bg-panel dark:bg-coal p-6 shadow-card ring-1 ring-ink/5 dark:ring-cream/10">
+        <p class="text-4xl font-black tracking-tight text-flame">125&nbsp;ms</p>
+        <p class="mt-2 font-bold">Whisper large-v3-turbo</p>
+        <p class="mt-1 text-sm text-ink/60 dark:text-cream/60">MLX: 155 ms</p>
+      </div>
+    </div>
+    <p class="rv mt-4 text-sm text-ink/50 dark:text-cream/50">Time to transcribe a 10-second clip on an M5 Pro, model already loaded. The two Qwen3-ASR models are the exceptions: MLX's 4-bit builds are faster there. <a class="underline hover:text-flame" href="https://github.com/AustinJiangH/voixful#speed-against-mlx">All numbers and method</a>.</p>
   </div>
 </section>
 
