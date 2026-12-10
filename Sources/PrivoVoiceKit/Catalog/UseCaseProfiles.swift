@@ -117,7 +117,7 @@ public enum UseCaseCatalog {
             recommendedModelID: "parakeet-tdt-0.6b-v2",
             alsoGoodModelIDs: ["parakeet-tdt-0.6b-v3", "nemotron-speech-streaming-en-0.6b"],
             rationale: """
-            Parakeet TDT is fast and low-fuss with a tiny footprint — v2 for English, \
+            Parakeet TDT is fast and low-fuss with a small footprint — v2 for English, \
             v3 when you speak another European language. If you'd rather see words \
             land one-by-one as you speak, Nemotron Streaming is a great alternative.
             """
@@ -134,7 +134,7 @@ public enum UseCaseCatalog {
             recommendedModelID: "parakeet-tdt-0.6b-v2",
             alsoGoodModelIDs: ["parakeet-tdt-0.6b-v3", "whisper-large-v3-turbo"],
             rationale: """
-            Parakeet TDT is the sweet spot of speed and accuracy with the smallest \
+            Parakeet TDT is the sweet spot of speed and accuracy with a small \
             footprint — v2 has the best English accuracy of the small tier (WER 5.39), \
             and v3 covers 25 European languages if you speak something other than English.
             """
@@ -153,8 +153,8 @@ public enum UseCaseCatalog {
             alsoGoodModelIDs: ["granite-speech-4.1-2b-nar", "whisper-large-v3"],
             rationale: """
             Canary-Qwen produces the best punctuation and casing we ship, so dictated \
-            prose reads like written prose. It shines on recorded and file audio; for \
-            long live sessions it favors accuracy over instant feedback.
+            prose reads like written prose — and each pass takes only a few tenths of \
+            a second, so it keeps up with live dictation.
             """
         ),
         UseCaseProfile(

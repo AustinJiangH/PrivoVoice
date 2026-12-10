@@ -101,10 +101,11 @@ final class ModelDownloaderProgressTests: XCTestCase {
         FileManager.default.temporaryDirectory.appending(path: "voix-\(UUID().uuidString)\(suffix)")
     }
 
-    private func fakeSpec(id: String) -> ModelSpec {
+    private func fakeSpec(id: String, legacy: [String] = []) -> ModelSpec {
         ModelSpec(
             id: id, displayName: "Fake", backend: .parakeet, upstreamRepo: "x/y",
-            assetName: "\(id)-palette4.aimodel", parameters: "0.6 B", approxSizeMB: 10,
+            assetName: "\(id)-v2.aimodel", legacyAssetNames: legacy,
+            parameters: "0.6 B", approxSizeMB: 10,
             languages: [LanguageTag("en")], streaming: false, speed: .good, accuracy: .good,
             weightsLicense: "MIT", werLeaderboard: nil, maxAudioSeconds: nil, summary: "",
             download: .huggingFace(repo: repo, revision: "main"))
@@ -252,6 +253,31 @@ final class ModelDownloaderProgressTests: XCTestCase {
         }
         XCTAssertEqual(downloader.state(for: spec), .installed)
         assertSane(seen)
+    }
+
+    /// Installing the new build removes the superseded one an earlier release
+    /// left in the models directory.
+    @MainActor
+    func testDownloadRemovesLegacyBuild() async throws {
+        let big = Data(repeating: 0x5A, count: 100_000)
+        installRoutes(big: big, listedBigSize: big.count, chunks: 2, delay: 0)
+        let (downloader, store, models) = makeDownloader()
+        defer { try? FileManager.default.removeItem(at: models) }
+        let spec = fakeSpec(id: "upgrade", legacy: ["upgrade-palette4.aimodel"])
+        let legacy = models.appending(path: "upgrade-palette4.aimodel", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: legacy, withIntermediateDirectories: true)
+        try Data("old".utf8).write(to: legacy.appending(path: "main.mlirb"))
+
+        downloader.download(spec)
+        _ = await record(downloader, spec) {
+            if case .installed = $0 { return true }
+            if case .failed = $0 { return true }
+            return false
+        }
+        XCTAssertEqual(downloader.state(for: spec), .installed)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: legacy.path), "legacy build left behind")
+        let installed = store.installURL(for: spec).appending(path: "weights/main.mlirb")
+        XCTAssertEqual(try Data(contentsOf: installed), big)
     }
 
     @MainActor

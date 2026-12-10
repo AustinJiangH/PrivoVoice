@@ -250,7 +250,7 @@ private struct StatusFooter: View {
                     .font(.system(size: 12.5, weight: .medium))
                     .foregroundStyle(inUseModel == nil ? Theme.textMuted : Theme.navText)
                     .lineLimit(1)
-                Text(env.appState.statusLabel)
+                Text(needsUpdate ? "Needs an update — see Models" : env.appState.statusLabel)
                     .font(Typeface.caption)
                     .foregroundStyle(Theme.textMuted)
                     .lineLimit(1)
@@ -262,5 +262,10 @@ private struct StatusFooter: View {
 
     private var inUseModel: ModelSpec? {
         env.settings.selectedModelID.flatMap(ModelCatalog.spec(id:))
+    }
+
+    /// The selected model only has a build from an earlier release on disk.
+    private var needsUpdate: Bool {
+        inUseModel.map(env.store.needsUpdate) ?? false
     }
 }

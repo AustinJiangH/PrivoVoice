@@ -67,22 +67,22 @@ the app shows speed, accuracy, size, and language support at a glance:
 
 | Model | Languages | Params · size | Weights | Best for |
 | --- | --- | --- | --- | --- |
-| [Nemotron Streaming](https://huggingface.co/AustinJiangH/voixful-nemotron-speech-streaming-en-0.6b) | English | 0.6 B · ~330 MB | NVIDIA Open Model | Lowest latency — *streams natively*, words appear while you speak |
-| [Nemotron 3.5 Multilingual](https://huggingface.co/AustinJiangH/voixful-nemotron-3.5-asr-streaming-0.6b) | 28 languages · auto-detect | 0.6 B · ~1.2 GB | OpenMDW-1.1 | Streaming dictation beyond English |
-| [Parakeet TDT v2](https://huggingface.co/AustinJiangH/voixful-parakeet-tdt-0.6b-v2) | English | 0.6 B · ~335 MB | CC-BY-4.0 | Smallest and fastest, best English accuracy of the small tier |
-| [Parakeet TDT v3](https://huggingface.co/AustinJiangH/voixful-parakeet-tdt-0.6b-v3) | 25 European languages | 0.6 B · ~370 MB | CC-BY-4.0 | Multilingual, still fast |
-| [Granite Speech NAR](https://huggingface.co/AustinJiangH/voixful-granite-speech-4.1-2b-nar) | en · fr · de · es · pt | 2.2 B · ~1.1 GB | Apache-2.0 | The most accurate overall |
-| [Granite TurboCTC](https://huggingface.co/AustinJiangH/voixful-granite-speech-5.0-470m-turboctc) | English | 0.47 B · ~260 MB | Apache-2.0 | Near-best accuracy at Parakeet size and speed — lowercase, no punctuation (pair with auto-polish) |
-| [Canary-Qwen](https://huggingface.co/AustinJiangH/voixful-canary-qwen-2.5b) | English | 2.5 B · ~3.7 GB | CC-BY-4.0 | Best punctuation and casing |
-| [Granite Speech 5.0](https://huggingface.co/AustinJiangH/voixful-granite-speech-5.0-2b) | en · fr · de · es · pt · ja | 2 B · ~2.1 GB | Apache-2.0 | Punctuated text in six languages, detects which one on its own |
-| [Qwen3-ASR 0.6B](https://huggingface.co/AustinJiangH/voixful-qwen3-asr-0.6b) | 18 languages incl. zh · ja · ko | 0.6 B · ~530 MB | Apache-2.0 | Small multilingual model |
-| [Qwen3-ASR 1.7B](https://huggingface.co/AustinJiangH/voixful-qwen3-asr-1.7b) | 18 languages incl. zh · ja · ko | 1.7 B · ~1.4 GB | Apache-2.0 | More accurate multilingual; slower passes |
-| [Cohere Transcribe 2 Nano](https://huggingface.co/AustinJiangH/voixful-cohere-transcribe-2.0-nano) | 14 languages · auto-detect | 0.45 B · ~430 MB | Apache-2.0 | Small, quick and punctuated in 14 languages (~0.9 GB memory in use) |
-| [Cohere Transcribe 2](https://huggingface.co/AustinJiangH/voixful-cohere-transcribe-2.0) | 14 languages · auto-detect | 2 B · ~2.1 GB | Apache-2.0 | High accuracy in 14 languages (~4.3 GB memory in use) |
-| [Whisper Small](https://huggingface.co/AustinJiangH/voixful-whisper-small) | English | 0.24 B · ~630 MB | MIT | Compact Whisper at a modest footprint |
-| [Whisper Medium](https://huggingface.co/AustinJiangH/voixful-whisper-medium) | English | 0.77 B · ~1.9 GB | MIT | Better English accuracy than Small |
-| [Whisper Large v3 Turbo](https://huggingface.co/AustinJiangH/voixful-whisper-large-v3-turbo) | English | 0.81 B · ~970 MB | MIT | Near-large accuracy with a lighter, faster decoder |
-| [Whisper Large v3](https://huggingface.co/AustinJiangH/voixful-whisper-large-v3) | English | 1.55 B · ~3.8 GB | MIT | Best Whisper English accuracy |
+| [Nemotron Streaming](https://huggingface.co/AustinJiangH/voixful-nemotron-speech-streaming-en-0.6b) | English | 0.6 B · ~860 MB | NVIDIA Open Model | Lowest latency — *streams natively*, words appear while you speak |
+| [Nemotron 3.5 Multilingual](https://huggingface.co/AustinJiangH/voixful-nemotron-3.5-asr-streaming-0.6b) | 28 languages · auto-detect | 0.6 B · ~980 MB | OpenMDW-1.1 | Streaming dictation beyond English |
+| [Parakeet TDT v2](https://huggingface.co/AustinJiangH/voixful-parakeet-tdt-0.6b-v2) | English | 0.6 B · ~790 MB | CC-BY-4.0 | Among the fastest, best English accuracy of the small tier |
+| [Parakeet TDT v3](https://huggingface.co/AustinJiangH/voixful-parakeet-tdt-0.6b-v3) | 25 European languages | 0.6 B · ~850 MB | CC-BY-4.0 | Multilingual, still fast |
+| [Granite Speech NAR](https://huggingface.co/AustinJiangH/voixful-granite-speech-4.1-2b-nar) | en · fr · de · es · pt | 2.2 B · ~2.9 GB | Apache-2.0 | The most accurate overall |
+| [Granite TurboCTC](https://huggingface.co/AustinJiangH/voixful-granite-speech-5.0-470m-turboctc) | English | 0.47 B · ~570 MB | Apache-2.0 | Near-best accuracy at Parakeet size and speed, cased and punctuated |
+| [Canary-Qwen](https://huggingface.co/AustinJiangH/voixful-canary-qwen-2.5b) | English | 2.5 B · ~3.3 GB | CC-BY-4.0 | Best punctuation and casing (~2.4 GB memory in use) |
+| [Granite Speech 5.0](https://huggingface.co/AustinJiangH/voixful-granite-speech-5.0-2b) | en · fr · de · es · pt · ja | 2 B · ~2.7 GB | Apache-2.0 | Punctuated text in six languages, detects which one on its own |
+| [Qwen3-ASR 0.6B](https://huggingface.co/AustinJiangH/voixful-qwen3-asr-0.6b) | 18 languages incl. zh · ja · ko | 0.6 B · ~980 MB | Apache-2.0 | Small, quick multilingual model |
+| [Qwen3-ASR 1.7B](https://huggingface.co/AustinJiangH/voixful-qwen3-asr-1.7b) | 18 languages incl. zh · ja · ko | 1.7 B · ~2.4 GB | Apache-2.0 | More accurate multilingual, still sub-second passes |
+| [Cohere Transcribe 2 Nano](https://huggingface.co/AustinJiangH/voixful-cohere-transcribe-2.0-nano) | 14 languages · auto-detect | 0.45 B · ~610 MB | Apache-2.0 | Small, quick and punctuated in 14 languages (~0.9 GB memory in use) |
+| [Cohere Transcribe 2](https://huggingface.co/AustinJiangH/voixful-cohere-transcribe-2.0) | 14 languages · auto-detect | 2 B · ~2.4 GB | Apache-2.0 | High accuracy in 14 languages (~2.8 GB memory in use) |
+| [Whisper Small](https://huggingface.co/AustinJiangH/voixful-whisper-small) | English | 0.24 B · ~410 MB | MIT | Compact Whisper at a modest footprint |
+| [Whisper Medium](https://huggingface.co/AustinJiangH/voixful-whisper-medium) | English | 0.77 B · ~1.2 GB | MIT | Better English accuracy than Small |
+| [Whisper Large v3 Turbo](https://huggingface.co/AustinJiangH/voixful-whisper-large-v3-turbo) | English | 0.81 B · ~1.5 GB | MIT | Near-large accuracy with a lighter, faster decoder |
+| [Whisper Large v3](https://huggingface.co/AustinJiangH/voixful-whisper-large-v3) | English | 1.55 B · ~2.4 GB | MIT | Best Whisper English accuracy |
 
 > Only Nemotron streams natively; the others re-transcribe the growing utterance
 > for live partials. Whisper models have a hard 30 s single-pass window — longer

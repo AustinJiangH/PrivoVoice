@@ -49,6 +49,12 @@ public struct ModelSpec: Identifiable, Sendable, Hashable {
     public let upstreamRepo: String
     /// The on-disk `.aimodel` directory name once installed.
     public let assetName: String
+    /// Directory names earlier PrivoVoice releases installed this model under
+    /// (e.g. the `-palette4` builds before 0.6.0). The engine can't use them any
+    /// more, so one of these on disk without `assetName` means the model needs
+    /// an update: it is shown as such, never loaded, and removed once the new
+    /// build is installed (or the model is deleted).
+    public let legacyAssetNames: [String]
     public let parameters: String
     public let approxSizeMB: Int
     public let languages: [LanguageTag]
@@ -75,13 +81,14 @@ public struct ModelSpec: Identifiable, Sendable, Hashable {
 
     public init(
         id: String, displayName: String, backend: ModelBackend, upstreamRepo: String,
-        assetName: String, parameters: String, approxSizeMB: Int, languages: [LanguageTag],
+        assetName: String, legacyAssetNames: [String] = [], parameters: String, approxSizeMB: Int, languages: [LanguageTag],
         streaming: Bool, speed: Rating, accuracy: Rating, weightsLicense: String,
         werLeaderboard: Double?, maxAudioSeconds: Double?, summary: String,
         download: DownloadSource?, releaseDate: String? = nil
     ) {
         self.id = id; self.displayName = displayName; self.backend = backend
         self.upstreamRepo = upstreamRepo; self.assetName = assetName
+        self.legacyAssetNames = legacyAssetNames
         self.parameters = parameters; self.approxSizeMB = approxSizeMB
         self.languages = languages; self.streaming = streaming; self.speed = speed
         self.accuracy = accuracy; self.weightsLicense = weightsLicense
@@ -150,9 +157,10 @@ public enum ModelCatalog {
             displayName: "Nemotron Streaming",
             backend: .nemotron,
             upstreamRepo: "nvidia/nemotron-speech-streaming-en-0.6b",
-            assetName: "nemotron-speech-streaming-en-0.6b-palette4.aimodel",
+            assetName: "nemotron-speech-streaming-en-0.6b-v2.aimodel",
+            legacyAssetNames: ["nemotron-speech-streaming-en-0.6b-palette4.aimodel"],
             parameters: "0.6 B",
-            approxSizeMB: 330,   // measured Palette4 .aimodel on disk
+            approxSizeMB: 858,   // measured v2 .aimodel on disk (int8 encoder + NeMo mel and RNN-T sidecars)
             languages: [LanguageTag("en")],
             streaming: true,
             speed: .excellent,
@@ -169,9 +177,10 @@ public enum ModelCatalog {
             displayName: "Nemotron 3.5 Multilingual",
             backend: .nemotron,
             upstreamRepo: "nvidia/nemotron-3.5-asr-streaming-0.6b",
-            assetName: "nemotron-3.5-asr-streaming-0.6b-palette4.aimodel",
+            assetName: "nemotron-3.5-asr-streaming-0.6b-v2.aimodel",
+            legacyAssetNames: ["nemotron-3.5-asr-streaming-0.6b-palette4.aimodel"],
             parameters: "0.6 B",
-            approxSizeMB: 1210,   // measured .aimodel + transducer sidecars (feed-forward-only Palette4)
+            approxSizeMB: 975,   // measured v2 .aimodel on disk (int8 encoder + NeMo mel and RNN-T sidecars)
             languages: nemotron35Languages,
             streaming: true,
             speed: .excellent,
@@ -188,9 +197,10 @@ public enum ModelCatalog {
             displayName: "Parakeet TDT v2",
             backend: .parakeet,
             upstreamRepo: "nvidia/parakeet-tdt-0.6b-v2",
-            assetName: "parakeet-tdt-0.6b-v2-palette4.aimodel",
+            assetName: "parakeet-tdt-0.6b-v2-v2.aimodel",
+            legacyAssetNames: ["parakeet-tdt-0.6b-v2-palette4.aimodel"],
             parameters: "0.6 B",
-            approxSizeMB: 335,   // measured Palette4 .aimodel on disk
+            approxSizeMB: 786,   // measured v2 .aimodel on disk (int8 encoder + TDT sidecar)
             languages: [LanguageTag("en")],
             streaming: false,
             speed: .excellent,
@@ -207,9 +217,10 @@ public enum ModelCatalog {
             displayName: "Parakeet TDT v3",
             backend: .parakeet,
             upstreamRepo: "nvidia/parakeet-tdt-0.6b-v3",
-            assetName: "parakeet-tdt-0.6b-v3-palette4.aimodel",
+            assetName: "parakeet-tdt-0.6b-v3-v2.aimodel",
+            legacyAssetNames: ["parakeet-tdt-0.6b-v3-palette4.aimodel"],
             parameters: "0.6 B",
-            approxSizeMB: 370,   // measured Palette4 .aimodel on disk
+            approxSizeMB: 845,   // measured v2 .aimodel on disk (int8 encoder + TDT sidecar)
             languages: parakeetV3Languages,
             streaming: false,
             speed: .excellent,
@@ -226,9 +237,10 @@ public enum ModelCatalog {
             displayName: "Granite Speech NAR",
             backend: .granite,
             upstreamRepo: "ibm-granite/granite-speech-4.1-2b-nar",
-            assetName: "granite-speech-4.1-2b-nar-palette4.aimodel",
+            assetName: "granite-speech-4.1-2b-nar-v2.aimodel",
+            legacyAssetNames: ["granite-speech-4.1-2b-nar-palette4.aimodel"],
             parameters: "2.2 B",
-            approxSizeMB: 1100,   // measured Palette4 .aimodel on disk
+            approxSizeMB: 2888,   // v2 .aimodel on disk (models.json convertedSizeMB)
             languages: ["en", "fr", "de", "es", "pt"].map(LanguageTag.init),
             streaming: false,
             speed: .good,
@@ -245,9 +257,10 @@ public enum ModelCatalog {
             displayName: "Granite TurboCTC",
             backend: .turboctc,
             upstreamRepo: "ibm-granite/granite-speech-5.0-470m-turboctc",
-            assetName: "granite-speech-5.0-470m-turboctc-palette4.aimodel",
+            assetName: "granite-speech-5.0-470m-turboctc-v2.aimodel",
+            legacyAssetNames: ["granite-speech-5.0-470m-turboctc-palette4.aimodel"],
             parameters: "0.47 B",
-            approxSizeMB: 260,   // measured Palette4 .aimodel on disk
+            approxSizeMB: 566,   // v2 .aimodel on disk (models.json convertedSizeMB)
             languages: [LanguageTag("en")],
             streaming: false,
             speed: .excellent,
@@ -255,7 +268,7 @@ public enum ModelCatalog {
             weightsLicense: "Apache-2.0",
             werLeaderboard: 5.00,
             maxAudioSeconds: 30,   // largest exported window (~30.7 s); longer audio is segmented
-            summary: "Near-best accuracy at Parakeet size — lowercase, no punctuation (pair with auto-polish).",
+            summary: "Near-best accuracy at Parakeet size, with casing and punctuation; passes take ~10–20 ms.",
             download: .huggingFace(repo: "\(hfOrg)/voixful-granite-speech-5.0-470m-turboctc", revision: "main"),
             releaseDate: "2026-08-04"
         ),
@@ -268,17 +281,18 @@ public enum ModelCatalog {
             displayName: "Canary-Qwen",
             backend: .canary,
             upstreamRepo: "nvidia/canary-qwen-2.5b",
-            assetName: "canary-qwen-2.5b-palette4.aimodel",
+            assetName: "canary-qwen-2.5b-v2.aimodel",
+            legacyAssetNames: ["canary-qwen-2.5b-palette4.aimodel"],
             parameters: "2.5 B",
-            approxSizeMB: 3680,   // measured Palette4 .aimodel on disk (fp16-KV release build)
+            approxSizeMB: 3329,   // measured v2 .aimodel on disk; peak memory ~2.4 GB
             languages: [LanguageTag("en")],
             streaming: false,
-            speed: .fair,
+            speed: .fair,   // ~0.3 s per pass on a 10 s clip, ~0.5 s for 25.7 s (GPU)
             accuracy: .excellent,
             weightsLicense: "CC-BY-4.0",
             werLeaderboard: 5.06,
             maxAudioSeconds: 40,   // trained max 40 s; segment beyond that (HF model card)
-            summary: "Best punctuation + casing. Prefer for files over live dictation.",
+            summary: "Best punctuation and casing we ship; passes take a few tenths of a second.",
             download: .huggingFace(repo: "\(hfOrg)/voixful-canary-qwen-2.5b", revision: "main"),
             releaseDate: "2025-06-26"
         ),
@@ -287,12 +301,13 @@ public enum ModelCatalog {
             displayName: "Granite Speech 5.0",
             backend: .granite5,
             upstreamRepo: "ibm-granite/granite-speech-5.0-2b",
-            assetName: "granite-speech-5.0-2b-palette4.aimodel",
+            assetName: "granite-speech-5.0-2b-v2.aimodel",
+            legacyAssetNames: ["granite-speech-5.0-2b-palette4.aimodel"],
             parameters: "2 B",
-            approxSizeMB: 2093,   // measured .aimodel on disk (Palette4 encoder + Palette6 LLM)
+            approxSizeMB: 2707,   // measured v2 .aimodel on disk; peak memory ~0.82 GB
             languages: ["en", "fr", "de", "es", "pt", "ja"].map(LanguageTag.init),
             streaming: false,
-            speed: .fair,   // ~1.5 s per pass on a 5.5 s clip
+            speed: .fair,   // ~0.33 s per pass on a 10 s clip, ~0.63 s for 25.7 s (GPU)
             accuracy: .excellent,
             weightsLicense: "Apache-2.0",
             werLeaderboard: 5.06,
@@ -306,17 +321,18 @@ public enum ModelCatalog {
             displayName: "Qwen3-ASR 0.6B",
             backend: .qwen3,
             upstreamRepo: "Qwen/Qwen3-ASR-0.6B",
-            assetName: "qwen3-asr-0.6b-palette4.aimodel",
+            assetName: "qwen3-asr-0.6b-v2.aimodel",
+            legacyAssetNames: ["qwen3-asr-0.6b-palette4.aimodel"],
             parameters: "0.6 B",
-            approxSizeMB: 533,   // measured .aimodel on disk (Palette4 encoder + Palette6 decoder)
+            approxSizeMB: 981,   // measured v2 .aimodel on disk; peak memory ~2.1 GB
             languages: qwen3Languages,
             streaming: false,
-            speed: .fair,   // ~1.6 s per pass on a 5.5 s clip
+            speed: .good,   // ~0.12 s per pass on a 10 s clip, ~0.24 s for 25.7 s (GPU)
             accuracy: .good,   // no leaderboard WER for the 0.6B; rated one step below the 1.7B's bucket ceiling
             weightsLicense: "Apache-2.0",
             werLeaderboard: nil,
             maxAudioSeconds: 30,   // fixed 30 s audio window; longer audio is segmented
-            summary: "Small multilingual model (Chinese, Japanese, Korean and more) at a modest footprint.",
+            summary: "Small, quick multilingual model (Chinese, Japanese, Korean and more).",
             download: .huggingFace(repo: "\(hfOrg)/voixful-qwen3-asr-0.6b", revision: "main"),
             releaseDate: "2026-01-28"
         ),
@@ -325,17 +341,18 @@ public enum ModelCatalog {
             displayName: "Qwen3-ASR 1.7B",
             backend: .qwen3,
             upstreamRepo: "Qwen/Qwen3-ASR-1.7B",
-            assetName: "qwen3-asr-1.7b-palette4.aimodel",
+            assetName: "qwen3-asr-1.7b-v2.aimodel",
+            legacyAssetNames: ["qwen3-asr-1.7b-palette4.aimodel"],
             parameters: "1.7 B",
-            approxSizeMB: 1404,   // measured .aimodel on disk (Palette4 encoder + Palette6 decoder)
+            approxSizeMB: 2438,   // measured v2 .aimodel on disk; peak memory ~2.2 GB
             languages: qwen3Languages,
             streaming: false,
-            speed: .fair,   // ~2.3 s per pass on a 5.5 s clip
+            speed: .good,   // ~0.28 s per pass on a 10 s clip, ~0.5 s for 25.7 s (GPU)
             accuracy: .good,
             weightsLicense: "Apache-2.0",
             werLeaderboard: 5.76,
             maxAudioSeconds: 30,   // fixed 30 s audio window; longer audio is segmented
-            summary: "Most accurate multilingual model we ship; slower passes, better for longer dictation.",
+            summary: "Accurate multilingual model (52 languages and dialects) with sub-second passes.",
             download: .huggingFace(repo: "\(hfOrg)/voixful-qwen3-asr-1.7b", revision: "main"),
             releaseDate: "2026-01-28"
         ),
@@ -385,12 +402,13 @@ public enum ModelCatalog {
             displayName: "Whisper Small",
             backend: .whisper,
             upstreamRepo: "openai/whisper-small",
-            assetName: "whisper-small-palette4.aimodel",
+            assetName: "whisper-small-v2.aimodel",
+            legacyAssetNames: ["whisper-small-palette4.aimodel"],
             parameters: "0.24 B",
-            approxSizeMB: 634,
+            approxSizeMB: 414,   // measured v2 .aimodel on disk; peak memory ~0.49 GB
             languages: [LanguageTag("en")],
             streaming: false,
-            speed: .good,
+            speed: .excellent,   // ~0.06 s per pass on a 10 s clip (GPU)
             accuracy: .fair,
             weightsLicense: "MIT",
             werLeaderboard: 9.8,
@@ -404,12 +422,13 @@ public enum ModelCatalog {
             displayName: "Whisper Medium",
             backend: .whisper,
             upstreamRepo: "openai/whisper-medium",
-            assetName: "whisper-medium-palette4.aimodel",
+            assetName: "whisper-medium-v2.aimodel",
+            legacyAssetNames: ["whisper-medium-palette4.aimodel"],
             parameters: "0.77 B",
-            approxSizeMB: 1897,
+            approxSizeMB: 1198,   // measured v2 .aimodel on disk; peak memory ~0.88 GB
             languages: [LanguageTag("en")],
             streaming: false,
-            speed: .good,
+            speed: .good,   // ~0.14 s per pass on a 10 s clip (GPU)
             accuracy: .fair,
             weightsLicense: "MIT",
             werLeaderboard: 8.6,
@@ -423,12 +442,13 @@ public enum ModelCatalog {
             displayName: "Whisper Large v3 Turbo",
             backend: .whisper,
             upstreamRepo: "openai/whisper-large-v3-turbo",
-            assetName: "whisper-large-v3-turbo-palette4.aimodel",
+            assetName: "whisper-large-v3-turbo-v2.aimodel",
+            legacyAssetNames: ["whisper-large-v3-turbo-palette4.aimodel"],
             parameters: "0.81 B",
-            approxSizeMB: 970,
+            approxSizeMB: 1530,   // measured v2 .aimodel on disk
             languages: [LanguageTag("en")],
             streaming: false,
-            speed: .good,
+            speed: .good,   // ~0.13 s per pass on a 10 s clip (GPU)
             accuracy: .fair,
             weightsLicense: "MIT",
             werLeaderboard: 7.83,
@@ -442,17 +462,18 @@ public enum ModelCatalog {
             displayName: "Whisper Large v3",
             backend: .whisper,
             upstreamRepo: "openai/whisper-large-v3",
-            assetName: "whisper-large-v3-palette4.aimodel",
+            assetName: "whisper-large-v3-v2.aimodel",
+            legacyAssetNames: ["whisper-large-v3-palette4.aimodel"],
             parameters: "1.55 B",
-            approxSizeMB: 3773,
+            approxSizeMB: 2357,   // measured v2 .aimodel on disk; peak memory ~1.42 GB
             languages: [LanguageTag("en")],
             streaming: false,
-            speed: .fair,
+            speed: .good,   // ~0.26 s per pass on a 10 s clip (GPU)
             accuracy: .fair,
             weightsLicense: "MIT",
             werLeaderboard: 7.44,
             maxAudioSeconds: 30,   // Whisper's hard 30 s single-pass window
-            summary: "Best Whisper English accuracy; heaviest of the four.",
+            summary: "Best Whisper English accuracy; the largest of the four.",
             download: .huggingFace(repo: "\(hfOrg)/voixful-whisper-large-v3", revision: "main"),
             releaseDate: "2023-11-07"
         ),
