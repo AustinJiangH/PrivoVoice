@@ -45,7 +45,7 @@ public final class FormatterStore {
     /// clobber a newer download's (or a remove()'s) state.
     private var downloadGeneration = 0
 
-    /// `~/Library/PrivoVoice/Formatters` — sibling of the Models directory.
+    /// `~/Library/PrivoVoice/Formatters`.
     public static var defaultRootDirectory: URL {
         FileManager.default.homeDirectoryForCurrentUser
             .appending(path: "Library/PrivoVoice/Formatters", directoryHint: .isDirectory)

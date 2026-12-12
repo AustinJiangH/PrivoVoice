@@ -125,13 +125,34 @@ final class SettingsTests: XCTestCase {
             .appending(path: "voixful-test-\(UUID().uuidString)/settings.json")
     }
 
+    /// A settings file written by 0.6.0 or earlier names the old default folder;
+    /// it follows the default to `~/.cache/voixful/models`. A folder the user
+    /// chose is kept.
+    @MainActor
+    func testOldDefaultModelsFolderFollowsNewDefault() {
+        let store = tempStore()
+        let a = AppSettings(storeURL: store)
+        a.modelsDirectory = AppSettings.legacyDefaultModelsDirectory
+        a.saveNow()
+        XCTAssertEqual(AppSettings(storeURL: store).modelsDirectory, AppSettings.defaultModelsDirectory)
+
+        let chosen = FileManager.default.temporaryDirectory.appending(path: "pv-chosen-\(UUID().uuidString)")
+        a.modelsDirectory = chosen
+        a.saveNow()
+        XCTAssertEqual(AppSettings(storeURL: store).modelsDirectory, chosen)
+
+        a.modelsDirectory = AppSettings.defaultModelsDirectory
+        a.saveNow()
+        XCTAssertEqual(AppSettings(storeURL: store).modelsDirectory, AppSettings.defaultModelsDirectory)
+    }
+
     @MainActor
     func testDefaultsWhenNoFile() {
         let s = AppSettings(storeURL: tempStore())
         XCTAssertTrue(s.autoCopy)
         XCTAssertNil(s.selectedModelID)
         XCTAssertEqual(s.localeIdentifier, "en-US")
-        XCTAssertTrue(s.modelsDirectory.path.contains("Library/PrivoVoice/Models"))
+        XCTAssertTrue(s.modelsDirectory.path.hasSuffix(".cache/voixful/models"))
         XCTAssertTrue(s.showLiveTranscription, "live transcription defaults on")
     }
 

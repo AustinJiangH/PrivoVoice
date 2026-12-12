@@ -136,10 +136,26 @@ public final class AppSettings {
 
     // MARK: Defaults
 
-    /// `~/Library/PrivoVoice/Models` — the documented default install location.
+    /// `~/.cache/voixful/models` — the default install location, shared with the
+    /// Voixful command-line tool (one `<id>-v2.aimodel` folder per model).
     public static var defaultModelsDirectory: URL {
         let home = FileManager.default.homeDirectoryForCurrentUser
+        return home.appending(path: ".cache/voixful/models", directoryHint: .isDirectory)
+    }
+
+    /// `~/Library/PrivoVoice/Models` — the default up to 0.6.0.
+    static var legacyDefaultModelsDirectory: URL {
+        let home = FileManager.default.homeDirectoryForCurrentUser
         return home.appending(path: "Library/PrivoVoice/Models", directoryHint: .isDirectory)
+    }
+
+    /// The folder to use for a persisted value: a settings file that names no
+    /// folder, or still names the old default, follows the current default.
+    static func resolvedModelsDirectory(_ persisted: URL?) -> URL {
+        guard let persisted,
+              persisted.standardizedFileURL.path != legacyDefaultModelsDirectory.standardizedFileURL.path
+        else { return defaultModelsDirectory }
+        return persisted
     }
 
     /// `~/Library/Application Support/PrivoVoice/settings.json` (`PrivoVoice Dev/` for a dev build).
@@ -152,7 +168,7 @@ public final class AppSettings {
     public init(storeURL: URL = AppSettings.defaultStoreURL) {
         self.storeURL = storeURL
         if let persisted = try? Persisted.load(from: storeURL) {
-            self.modelsDirectory = persisted.modelsDirectory ?? Self.defaultModelsDirectory
+            self.modelsDirectory = Self.resolvedModelsDirectory(persisted.modelsDirectory)
             self.selectedModelID = persisted.selectedModelID
             self.autoCopy = persisted.autoCopy ?? true
             self.autoSpacing = persisted.autoSpacing ?? true
@@ -238,7 +254,8 @@ public final class AppSettings {
 
     public func saveNow() {
         let snapshot = Persisted(
-            modelsDirectory: modelsDirectory,
+            // Only a folder the user chose is written down, so the default can move.
+            modelsDirectory: modelsDirectory == Self.defaultModelsDirectory ? nil : modelsDirectory,
             selectedModelID: selectedModelID,
             autoCopy: autoCopy,
             autoSpacing: autoSpacing,
