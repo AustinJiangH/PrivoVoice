@@ -121,8 +121,7 @@ final class KeyComboTests: XCTestCase {
 
 final class SettingsTests: XCTestCase {
     private func tempStore() -> URL {
-        FileManager.default.temporaryDirectory
-            .appending(path: "voixful-test-\(UUID().uuidString)/settings.json")
+        scratchFile("settings.json", prefix: "settings")
     }
 
     /// A settings file written by 0.6.0 or earlier names the old default folder;
@@ -136,7 +135,7 @@ final class SettingsTests: XCTestCase {
         a.saveNow()
         XCTAssertEqual(AppSettings(storeURL: store).modelsDirectory, AppSettings.defaultModelsDirectory)
 
-        let chosen = FileManager.default.temporaryDirectory.appending(path: "pv-chosen-\(UUID().uuidString)")
+        let chosen = scratchDirectory("chosen")
         a.modelsDirectory = chosen
         a.saveNow()
         XCTAssertEqual(AppSettings(storeURL: store).modelsDirectory, chosen)
@@ -182,9 +181,8 @@ final class SettingsTests: XCTestCase {
 final class ModelStoreTests: XCTestCase {
     @MainActor
     func testInstallURLUsesModelsDirectory() {
-        let s = AppSettings(storeURL: FileManager.default.temporaryDirectory
-            .appending(path: "voixful-test-\(UUID().uuidString)/settings.json"))
-        let dir = FileManager.default.temporaryDirectory.appending(path: "voixful-models-\(UUID().uuidString)")
+        let s = AppSettings(storeURL: scratchFile("settings.json", prefix: "settings"))
+        let dir = scratchDirectory("models")
         s.modelsDirectory = dir
         let store = ModelStore(settings: s)
         let spec = ModelCatalog.all[0]
@@ -194,9 +192,8 @@ final class ModelStoreTests: XCTestCase {
 
     @MainActor
     func testDetectsInstalledDirectory() throws {
-        let dir = FileManager.default.temporaryDirectory.appending(path: "voixful-models-\(UUID().uuidString)")
-        let s = AppSettings(storeURL: FileManager.default.temporaryDirectory
-            .appending(path: "voixful-test-\(UUID().uuidString)/settings.json"))
+        let dir = scratchDirectory("models")
+        let s = AppSettings(storeURL: scratchFile("settings.json", prefix: "settings"))
         s.modelsDirectory = dir
         let store = ModelStore(settings: s)
         let spec = ModelCatalog.all[0]
@@ -231,10 +228,8 @@ final class ModelStoreTests: XCTestCase {
     @MainActor
     func testLegacyBuildIsOutdatedNotInstalled() throws {
         let fm = FileManager.default
-        let dir = fm.temporaryDirectory.appending(path: "voixful-models-\(UUID().uuidString)")
-        defer { try? fm.removeItem(at: dir) }
-        let s = AppSettings(storeURL: fm.temporaryDirectory
-            .appending(path: "voixful-test-\(UUID().uuidString)/settings.json"))
+        let dir = scratchDirectory("models")
+        let s = AppSettings(storeURL: scratchFile("settings.json", prefix: "settings"))
         s.modelsDirectory = dir
         let store = ModelStore(settings: s)
         let spec = try XCTUnwrap(ModelCatalog.spec(id: "canary-qwen-2.5b"))

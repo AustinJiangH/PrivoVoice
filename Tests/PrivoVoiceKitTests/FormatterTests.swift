@@ -348,9 +348,7 @@ final class FormatterListifyTests: XCTestCase {
 final class FormatterSettingTests: XCTestCase {
     @MainActor
     func testFormatFinalTranscriptDefaultsOffAndPersists() throws {
-        let url = FileManager.default.temporaryDirectory
-            .appending(path: "fmt-settings-\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: url) }
+        let url = scratchFile("settings.json", prefix: "fmt-settings")
 
         let settings = AppSettings(storeURL: url)
         XCTAssertFalse(settings.formatFinalTranscript, "must default OFF")
@@ -363,9 +361,7 @@ final class FormatterSettingTests: XCTestCase {
 
     @MainActor
     func testCapabilityTogglesDefaultOnAndPersist() throws {
-        let url = FileManager.default.temporaryDirectory
-            .appending(path: "fmt-settings-\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: url) }
+        let url = scratchFile("settings.json", prefix: "fmt-settings")
 
         let settings = AppSettings(storeURL: url)
         XCTAssertTrue(settings.formatterRemovesFillers, "must default ON")
@@ -509,8 +505,7 @@ final class FormatterFewShotTests: XCTestCase {
 
 final class FormatterStoreTests: XCTestCase {
     private func makeRoot() throws -> URL {
-        let root = FileManager.default.temporaryDirectory
-            .appending(path: "fmt-store-\(UUID().uuidString)", directoryHint: .isDirectory)
+        let root = scratchDirectory("fmt-store")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         return root
     }
@@ -751,8 +746,7 @@ final class FormatterControllerTests: XCTestCase {
     private func makeController(
         engine: FormatMockEngine
     ) throws -> (DictationController, AppState, AppSettings) {
-        let tmp = FileManager.default.temporaryDirectory
-            .appending(path: "fmt-ctl-\(UUID().uuidString)")
+        let tmp = scratchDirectory("fmt-ctl")
         let settings = AppSettings(storeURL: tmp.appending(path: "settings.json"))
         settings.modelsDirectory = tmp.appending(path: "models")
         let store = ModelStore(settings: settings)

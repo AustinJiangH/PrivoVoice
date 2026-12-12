@@ -8,8 +8,7 @@ import Foundation
 
 final class DictationLogTests: XCTestCase {
     private func tempStore() -> URL {
-        FileManager.default.temporaryDirectory
-            .appending(path: "voixful-dictations-\(UUID().uuidString)/dictations.json")
+        scratchFile("dictations.json", prefix: "dictations")
     }
 
     // MARK: record / clamp

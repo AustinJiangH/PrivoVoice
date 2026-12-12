@@ -8,8 +8,7 @@ import Foundation
 
 final class UsageStatsTests: XCTestCase {
     private func tempStore() -> URL {
-        FileManager.default.temporaryDirectory
-            .appending(path: "voixful-usage-\(UUID().uuidString)/usage.json")
+        scratchFile("usage.json", prefix: "usage")
     }
 
     @MainActor
@@ -127,8 +126,7 @@ private final class SpyReporter: TelemetryReporting, @unchecked Sendable {
 final class TelemetryGatingTests: XCTestCase {
     @MainActor
     private func tempSettings() -> AppSettings {
-        AppSettings(storeURL: FileManager.default.temporaryDirectory
-            .appending(path: "voixful-tele-\(UUID().uuidString)/settings.json"))
+        AppSettings(storeURL: scratchFile("settings.json", prefix: "tele"))
     }
 
     @MainActor
@@ -138,8 +136,7 @@ final class TelemetryGatingTests: XCTestCase {
 
     @MainActor
     func testTelemetryToggleRoundTrips() {
-        let url = FileManager.default.temporaryDirectory
-            .appending(path: "voixful-tele-\(UUID().uuidString)/settings.json")
+        let url = scratchFile("settings.json", prefix: "tele")
         let a = AppSettings(storeURL: url)
         a.telemetryEnabled = true
         a.saveNow()
@@ -152,8 +149,7 @@ final class TelemetryGatingTests: XCTestCase {
         // (the reporter's default endpoint is never hit because send() is gated).
         let settings = tempSettings()
         settings.telemetryEnabled = false
-        let stats = UsageStats(storeURL: FileManager.default.temporaryDirectory
-            .appending(path: "voixful-usage-\(UUID().uuidString)/usage.json"))
+        let stats = UsageStats(storeURL: scratchFile("usage.json", prefix: "usage"))
         let telemetry = Telemetry(settings: settings, stats: stats)
 
         telemetry.record(seconds: 30, words: 60, modelID: nil)
@@ -166,8 +162,7 @@ final class TelemetryGatingTests: XCTestCase {
     private func makeTelemetry(enabled: Bool) -> (Telemetry, SpyReporter, UsageStats) {
         let settings = tempSettings()
         settings.telemetryEnabled = enabled
-        let stats = UsageStats(storeURL: FileManager.default.temporaryDirectory
-            .appending(path: "voixful-usage-\(UUID().uuidString)/usage.json"))
+        let stats = UsageStats(storeURL: scratchFile("usage.json", prefix: "usage"))
         let spy = SpyReporter()
         return (Telemetry(settings: settings, stats: stats, reporter: spy), spy, stats)
     }

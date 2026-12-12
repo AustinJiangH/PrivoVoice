@@ -98,7 +98,30 @@ final class ModelDownloaderProgressTests: XCTestCase {
     private let repo = "acme/fake-model"
 
     private func tempURL(_ suffix: String) -> URL {
-        FileManager.default.temporaryDirectory.appending(path: "voix-\(UUID().uuidString)\(suffix)")
+        URL(fileURLWithPath: scratchDirectory("download").path + suffix)
+    }
+
+    /// CFNetwork leaves the partial file of a cancelled download task in the
+    /// system temp folder (`CFNetworkDownload_*.tmp`; it does so for stubbed and
+    /// real transfers alike, and no API hands out its path). When the test ends,
+    /// remove the one this test caused: a file that appeared after this call and
+    /// holds nothing but the stub's `byte`. Nothing else is touched.
+    private func removeCancelledTransferFile(filledWith byte: UInt8) {
+        let fm = FileManager.default
+        let temp = TestScratch.root.deletingLastPathComponent()
+        func transferFiles() -> Set<String> {
+            Set(((try? fm.contentsOfDirectory(atPath: temp.path)) ?? [])
+                .filter { $0.hasPrefix("CFNetworkDownload_") && $0.hasSuffix(".tmp") })
+        }
+        let before = transferFiles()
+        addTeardownBlock {
+            for name in transferFiles().subtracting(before) {
+                let url = temp.appending(path: name)
+                guard let data = try? Data(contentsOf: url), !data.isEmpty, data.count <= 2_000_000,
+                      data.allSatisfy({ $0 == byte }) else { continue }
+                try? fm.removeItem(at: url)
+            }
+        }
     }
 
     private func fakeSpec(id: String, legacy: [String] = []) -> ModelSpec {
@@ -175,7 +198,6 @@ final class ModelDownloaderProgressTests: XCTestCase {
         let big = Data(repeating: 0xAB, count: 2_000_000)
         installRoutes(big: big, listedBigSize: big.count, chunks: 40, delay: 0.02)
         let (downloader, store, models) = makeDownloader()
-        defer { try? FileManager.default.removeItem(at: models) }
         let spec = fakeSpec(id: "progress")
 
         downloader.download(spec)
@@ -201,8 +223,8 @@ final class ModelDownloaderProgressTests: XCTestCase {
         let big = Data(repeating: 0xCD, count: 2_000_000)
         installRoutes(big: big, listedBigSize: big.count, chunks: 200, delay: 0.05)
         let (downloader, store, models) = makeDownloader()
-        defer { try? FileManager.default.removeItem(at: models) }
         let spec = fakeSpec(id: "cancel")
+        removeCancelledTransferFile(filledWith: 0xCD)
 
         downloader.download(spec)
         let seen = await record(downloader, spec) {
@@ -242,7 +264,6 @@ final class ModelDownloaderProgressTests: XCTestCase {
         let big = Data(repeating: 0xEF, count: 1_500_000)
         installRoutes(big: big, listedBigSize: 500_000, chunks: 30, delay: 0.01)
         let (downloader, _, models) = makeDownloader()
-        defer { try? FileManager.default.removeItem(at: models) }
         let spec = fakeSpec(id: "mismatch")
 
         downloader.download(spec)
@@ -262,7 +283,6 @@ final class ModelDownloaderProgressTests: XCTestCase {
         let big = Data(repeating: 0x5A, count: 100_000)
         installRoutes(big: big, listedBigSize: big.count, chunks: 2, delay: 0)
         let (downloader, store, models) = makeDownloader()
-        defer { try? FileManager.default.removeItem(at: models) }
         let spec = fakeSpec(id: "upgrade", legacy: ["upgrade-palette4.aimodel"])
         let legacy = models.appending(path: "upgrade-palette4.aimodel", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: legacy, withIntermediateDirectories: true)
@@ -285,7 +305,6 @@ final class ModelDownloaderProgressTests: XCTestCase {
         installRoutes(big: Data(count: 10), listedBigSize: 10, chunks: 1, delay: 0)
         StubProtocol.routes["cdn.example.test/blob/main.mlirb"] = StubRoute(status: 403)
         let (downloader, _, models) = makeDownloader()
-        defer { try? FileManager.default.removeItem(at: models) }
         let spec = fakeSpec(id: "forbidden")
 
         downloader.download(spec)
@@ -313,7 +332,6 @@ final class ModelDownloaderProgressTests: XCTestCase {
         let settings = AppSettings(storeURL: tempURL("/s.json"))
         let models = tempURL("/models")
         settings.modelsDirectory = models
-        defer { try? FileManager.default.removeItem(at: models) }
         let store = ModelStore(settings: settings)
         let downloader = ModelDownloader(store: store, settings: settings)
 

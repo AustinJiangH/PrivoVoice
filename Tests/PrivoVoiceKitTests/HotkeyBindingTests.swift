@@ -5,9 +5,8 @@ import XCTest
 import Foundation
 @testable import PrivoVoiceKit
 
-private func tempStore() -> URL {
-    FileManager.default.temporaryDirectory
-        .appending(path: "voix-\(UUID().uuidString)/settings.json")
+private extension XCTestCase {
+    func tempStore() -> URL { scratchFile("settings.json", prefix: "hotkey") }
 }
 
 final class KeyComboConflictTests: XCTestCase {

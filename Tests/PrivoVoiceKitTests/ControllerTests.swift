@@ -110,7 +110,7 @@ final class DictationControllerTests: XCTestCase {
         engine: MockEngine, makeCapture: @escaping @Sendable () -> any AudioCapturing,
         installed: Bool = true, modelID: String? = nil, localeIdentifier: String? = nil
     ) throws -> (DictationController, AppState) {
-        let tmp = FileManager.default.temporaryDirectory.appending(path: "voixctl-\(UUID().uuidString)")
+        let tmp = scratchDirectory("controller")
         let settings = AppSettings(storeURL: tmp.appending(path: "settings.json"))
         settings.modelsDirectory = tmp.appending(path: "models")
         let store = ModelStore(settings: settings)
@@ -409,7 +409,7 @@ final class MicFailureTests: XCTestCase {
     @MainActor
     private func makeController(engine: MockEngine, box: CaptureBox) throws
         -> (DictationController, AppState) {
-        let tmp = FileManager.default.temporaryDirectory.appending(path: "voixmic-\(UUID().uuidString)")
+        let tmp = scratchDirectory("mic")
         let settings = AppSettings(storeURL: tmp.appending(path: "settings.json"))
         settings.modelsDirectory = tmp.appending(path: "models")
         let store = ModelStore(settings: settings)

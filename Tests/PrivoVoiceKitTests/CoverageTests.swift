@@ -9,9 +9,11 @@ import PrivoVoiceIPC
 import VoixfulEngine
 @testable import PrivoVoiceKit
 
-private func tempURL(_ suffix: String = "") -> URL {
-    FileManager.default.temporaryDirectory
-        .appending(path: "voix-\(UUID().uuidString)\(suffix)")
+private extension XCTestCase {
+    /// A fresh scratch folder plus `suffix` (e.g. "/settings.json"), removed when the test ends.
+    func tempURL(_ suffix: String = "") -> URL {
+        URL(fileURLWithPath: scratchDirectory("coverage").path + suffix)
+    }
 }
 
 // MARK: - Settings

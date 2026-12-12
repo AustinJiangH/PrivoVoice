@@ -1,11 +1,12 @@
 // A side-effect-free `AppEnvironment` with sample data for offscreen snapshots.
 //
-// Everything lives under a fresh temporary folder: settings, usage totals,
+// Everything lives under a fresh scratch folder (removed when the calling test ends): settings, usage totals,
 // dictation log, the models folder (with two fake "installed" models) and the
 // formatter folder. No sidecar is spawned, no model is warmed, nothing is
 // downloaded, and the app's real settings/models folders are never touched.
 
 import Foundation
+import XCTest
 @testable import PrivoVoiceApp
 import PrivoVoiceKit
 import VoixfulEngine
@@ -31,17 +32,18 @@ enum SampleEnvironment {
     static let installedModelIDs = ["cohere-transcribe-2.0", "parakeet-tdt-0.6b-v2"]
 
     /// - Parameters:
+    ///   - testCase: the calling test; the sample folder is removed when it ends.
     ///   - withUsage: seed ~2 weeks of dictations (else an empty Dashboard).
     ///   - onboarding: leave onboarding incomplete so `RootView` shows it.
     ///   - selectedModel: the model in use (must be one of `installedModelIDs`).
     static func make(
+        for testCase: XCTestCase,
         selection: SidebarItem,
         withUsage: Bool = true,
         onboarding: Bool = false,
         selectedModel: String = selectedModelID
     ) throws -> AppEnvironment {
-        let root = FileManager.default.temporaryDirectory
-            .appending(path: "privovoice-snapshots-\(UUID().uuidString)", directoryHint: .isDirectory)
+        let root = testCase.scratchDirectory("snapshots")
         let models = root.appending(path: "Models", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: models, withIntermediateDirectories: true)
 

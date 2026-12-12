@@ -33,16 +33,17 @@ final class ScreenSnapshotTests: XCTestCase {
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
         _ = NSApplication.shared
 
-        for scene in Self.scenes {
+        for scene in scenes {
             for (mode, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
                 try render(scene, appearance: appearance, name: "\(scene.name)-\(mode)", into: output)
             }
         }
     }
 
-    private static var scenes: [Scene] {
+    private var scenes: [Scene] {
+        let window = Self.window
         func root(_ item: SidebarItem, usage: Bool = true, onboarding: Bool = false) throws -> AnyView {
-            let env = try SampleEnvironment.make(selection: item, withUsage: usage, onboarding: onboarding)
+            let env = try SampleEnvironment.make(for: self, selection: item, withUsage: usage, onboarding: onboarding)
             return AnyView(RootView().environment(env))
         }
         let tall = CGSize(width: window.width, height: 1900)
@@ -55,7 +56,7 @@ final class ScreenSnapshotTests: XCTestCase {
             // The model in use near the top, to show its "In use" state.
             Scene(name: "models-in-use", size: window) {
                 AnyView(RootView().environment(try SampleEnvironment.make(
-                    selection: .models, selectedModel: "parakeet-tdt-0.6b-v2")))
+                    for: self, selection: .models, selectedModel: "parakeet-tdt-0.6b-v2")))
             },
             Scene(name: "settings", size: window) { try root(.settings) },
             Scene(name: "settings-full", size: CGSize(width: window.width, height: 2000)) { try root(.settings) },
