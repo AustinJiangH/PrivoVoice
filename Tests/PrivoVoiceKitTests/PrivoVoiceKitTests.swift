@@ -121,8 +121,7 @@ final class KeyComboTests: XCTestCase {
 
 final class SettingsTests: XCTestCase {
     private func tempStore() -> URL {
-        FileManager.default.temporaryDirectory
-            .appending(path: "voixful-test-\(UUID().uuidString)/settings.json")
+        scratchFile("settings.json", prefix: "settings")
     }
 
     /// A settings file written by 0.6.0 or earlier names the old default folder;
@@ -136,7 +135,7 @@ final class SettingsTests: XCTestCase {
         a.saveNow()
         XCTAssertEqual(AppSettings(storeURL: store).modelsDirectory, AppSettings.defaultModelsDirectory)
 
-        let chosen = FileManager.default.temporaryDirectory.appending(path: "pv-chosen-\(UUID().uuidString)")
+        let chosen = scratchDirectory("chosen")
         a.modelsDirectory = chosen
         a.saveNow()
         XCTAssertEqual(AppSettings(storeURL: store).modelsDirectory, chosen)
@@ -144,6 +143,43 @@ final class SettingsTests: XCTestCase {
         a.modelsDirectory = AppSettings.defaultModelsDirectory
         a.saveNow()
         XCTAssertEqual(AppSettings(storeURL: store).modelsDirectory, AppSettings.defaultModelsDirectory)
+    }
+
+    /// A settings.json from a version that still had the "Add a space before
+    /// each dictation" toggle loads without error and keeps every other value.
+    @MainActor
+    func testLegacyAutoSpacingKeyIsIgnored() throws {
+        let store = tempStore()
+        try FileManager.default.createDirectory(
+            at: store.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let legacy = """
+            {
+              "autoCopy" : false,
+              "autoSpacing" : false,
+              "hasCompletedOnboarding" : true,
+              "localeIdentifier" : "fr-FR",
+              "selectedModelID" : "granite-speech-4.1-2b-nar",
+              "showLiveTranscription" : false,
+              "telemetryEnabled" : true,
+              "transcriptPosition" : "bottom"
+            }
+            """
+        try Data(legacy.utf8).write(to: store)
+
+        let s = AppSettings(storeURL: store)
+        XCTAssertFalse(s.autoCopy)
+        XCTAssertTrue(s.hasCompletedOnboarding)
+        XCTAssertEqual(s.localeIdentifier, "fr-FR")
+        XCTAssertEqual(s.selectedModelID, "granite-speech-4.1-2b-nar")
+        XCTAssertFalse(s.showLiveTranscription)
+        XCTAssertTrue(s.telemetryEnabled)
+        XCTAssertEqual(s.transcriptPosition, .bottom)
+
+        // Saving again drops the obsolete key and keeps the rest.
+        s.saveNow()
+        let rewritten = try String(contentsOf: store, encoding: .utf8)
+        XCTAssertFalse(rewritten.contains("autoSpacing"))
+        XCTAssertEqual(AppSettings(storeURL: store).localeIdentifier, "fr-FR")
     }
 
     @MainActor
@@ -182,9 +218,8 @@ final class SettingsTests: XCTestCase {
 final class ModelStoreTests: XCTestCase {
     @MainActor
     func testInstallURLUsesModelsDirectory() {
-        let s = AppSettings(storeURL: FileManager.default.temporaryDirectory
-            .appending(path: "voixful-test-\(UUID().uuidString)/settings.json"))
-        let dir = FileManager.default.temporaryDirectory.appending(path: "voixful-models-\(UUID().uuidString)")
+        let s = AppSettings(storeURL: scratchFile("settings.json", prefix: "settings"))
+        let dir = scratchDirectory("models")
         s.modelsDirectory = dir
         let store = ModelStore(settings: s)
         let spec = ModelCatalog.all[0]
@@ -194,9 +229,8 @@ final class ModelStoreTests: XCTestCase {
 
     @MainActor
     func testDetectsInstalledDirectory() throws {
-        let dir = FileManager.default.temporaryDirectory.appending(path: "voixful-models-\(UUID().uuidString)")
-        let s = AppSettings(storeURL: FileManager.default.temporaryDirectory
-            .appending(path: "voixful-test-\(UUID().uuidString)/settings.json"))
+        let dir = scratchDirectory("models")
+        let s = AppSettings(storeURL: scratchFile("settings.json", prefix: "settings"))
         s.modelsDirectory = dir
         let store = ModelStore(settings: s)
         let spec = ModelCatalog.all[0]
@@ -231,10 +265,8 @@ final class ModelStoreTests: XCTestCase {
     @MainActor
     func testLegacyBuildIsOutdatedNotInstalled() throws {
         let fm = FileManager.default
-        let dir = fm.temporaryDirectory.appending(path: "voixful-models-\(UUID().uuidString)")
-        defer { try? fm.removeItem(at: dir) }
-        let s = AppSettings(storeURL: fm.temporaryDirectory
-            .appending(path: "voixful-test-\(UUID().uuidString)/settings.json"))
+        let dir = scratchDirectory("models")
+        let s = AppSettings(storeURL: scratchFile("settings.json", prefix: "settings"))
         s.modelsDirectory = dir
         let store = ModelStore(settings: s)
         let spec = try XCTUnwrap(ModelCatalog.spec(id: "canary-qwen-2.5b"))

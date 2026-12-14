@@ -66,9 +66,7 @@ final class CohereTranscribe2CatalogTests: XCTestCase {
     /// `.aimodel` directory the engine loads.
     @MainActor
     func testInstallLocationIsTheAimodelDirectory() throws {
-        let root = FileManager.default.temporaryDirectory
-            .appending(path: "privovoice-cohere2-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: root) }
+        let root = scratchDirectory("cohere2")
         let settings = AppSettings(storeURL: root.appending(path: "settings.json"))
         settings.modelsDirectory = root.appending(path: "Models", directoryHint: .isDirectory)
         let store = ModelStore(settings: settings)

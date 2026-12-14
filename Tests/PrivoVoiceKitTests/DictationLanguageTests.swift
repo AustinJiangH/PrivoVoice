@@ -159,9 +159,7 @@ final class DictationLanguageTests: XCTestCase {
 
     @MainActor
     func testAutoSettingPersists() {
-        let url = FileManager.default.temporaryDirectory
-            .appending(path: "privovoice-lang-\(UUID().uuidString)/settings.json")
-        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        let url = scratchFile("settings.json", prefix: "lang")
         let a = AppSettings(storeURL: url)
         XCTAssertEqual(a.localeIdentifier, "en-US", "a specific language stays the default")
         a.localeIdentifier = DictationLanguage.autoDetect.settingValue

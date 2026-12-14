@@ -56,6 +56,13 @@ final class HotkeyMonitor {
     static func suspend() { suspendCount.withLock { $0 += 1 } }
     static func resume() { suspendCount.withLock { $0 = max(0, $0 - 1) } }
 
+    /// When a Return / Enter key-down last passed through the tap (any app).
+    /// Only the time is kept — never which app or what was typed. Smart
+    /// spacing uses it to tell "continuing the same line" from "pressed
+    /// Return since the last dictation". `nil` until one is seen. Not seen
+    /// while the tap is off or while secure input is on.
+    nonisolated static let lastReturnKeyDown = Mutex<Date?>(nil)
+
     private let settings: AppSettings
     /// The running tap (and its thread), if installed.
     private var engine: TapEngine?
@@ -399,7 +406,11 @@ private final class TapEngine: @unchecked Sendable {
         // Auto-repeat is never a fresh press — even if `held` was reset by a
         // tap timeout while the key stayed down.
         let isRepeat = event.getIntegerValueField(.keyboardEventAutorepeat) != 0
-        if type == .keyDown { modifierToggleClean = false }
+        if type == .keyDown {
+            modifierToggleClean = false
+            // Return (36) or keypad Enter (76): note the time, nothing else.
+            if code == 36 || code == 76 { HotkeyMonitor.lastReturnKeyDown.withLock { $0 = Date() } }
+        }
 
         // Never let the toggle chord fire alongside the push-to-talk chord it
         // collides with (the UI refuses this; guard any other writer too).

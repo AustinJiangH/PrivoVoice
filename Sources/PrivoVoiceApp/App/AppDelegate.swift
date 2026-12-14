@@ -1,4 +1,4 @@
-// AppKit glue: activation policy (menu-bar accessory), the floating HUD, the
+// AppKit glue: activation policy (see ActivationPolicyController), the floating HUD, the
 // global push-to-talk hotkey, and delivering the finished transcript (paste +
 // optional copy). All wired against the shared `AppEnvironment`.
 
@@ -11,16 +11,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var hotkey: HotkeyMonitor?
     private var hud: HUDController?
 
-    func applicationDidFinishLaunching(_ notification: Notification) {
-        // Menu-bar app: no Dock icon. The main window still opens at launch.
-        NSApp.setActivationPolicy(.accessory)
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        // Regular app (menu bar, Dock) while the main window is open, menu-bar
+        // accessory once it is closed. The main window still opens at launch.
+        ActivationPolicyController.shared.start()
+    }
 
+    func applicationDidFinishLaunching(_ notification: Notification) {
         let env = AppEnvironment.shared
 
-        // Deliver the final transcript: paste at the cursor, optionally keeping
-        // it on the clipboard.
+        // Deliver the final transcript: paste at the cursor with context-aware
+        // leading spacing, optionally keeping the bare text on the clipboard.
         env.dictation.onFinalTranscript = { text in
-            Paster.deliver(text, keepInClipboard: env.settings.autoCopy)
+            TranscriptDelivery.shared.deliver(text, keepInClipboard: env.settings.autoCopy)
         }
 
         // Floating status HUD (top-center), driven by AppState.

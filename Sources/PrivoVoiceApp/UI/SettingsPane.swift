@@ -30,12 +30,6 @@ struct SettingsPane: View {
 
                     SettingsToggle("Copy transcript to clipboard automatically", isOn: $settings.autoCopy)
 
-                    SettingsToggle(
-                        "Add a space before each dictation",
-                        detail: "Prepends a single space to each transcript so back-to-back "
-                            + "dictations don't run together (some models omit boundary spaces).",
-                        isOn: $settings.autoSpacing)
-
                     SettingsToggle("Show live transcription while dictating", isOn: $settings.showLiveTranscription)
                     SettingsRow("Transcript position") {
                         Picker("Transcript position", selection: $settings.transcriptPosition) {

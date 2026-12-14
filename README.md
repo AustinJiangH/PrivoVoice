@@ -49,6 +49,7 @@ flowchart LR
 
 - 🔒 **Truly private** — audio and text are processed locally and never leave the device. No network calls, no telemetry, no analytics. Works with Wi-Fi off.
 - ⌨️ **Works everywhere** — pastes into any app at the cursor; no per-app integration.
+- ␣ **Spacing that fits** — adds a space only when the text before the cursor needs one, and never next to Chinese or Japanese.
 - ⚡ **Push-to-talk** — hold to talk, release to type. Your trigger key is *consumed*, so it never types while you dictate.
 - 📺 **Live HUD** — a floating heads-up display shows the transcription *while* you speak.
 - 🧠 **Your choice of model** — sixteen on-device models from 0.24 B to 2.5 B (best punctuation), covering 25+ languages. Pick the language you speak, or let Cohere Transcribe 2 and Nemotron 3.5 detect it. Download in-app; the Models tab organizes them by use case.
@@ -182,7 +183,9 @@ DMG is the better artifact until signing secrets are configured.
 ## 🔒 Permissions
 
 1. **Microphone** — to hear you.
-2. **Accessibility** — for the push-to-talk hotkey and to paste the transcript.
+2. **Accessibility** — for the push-to-talk hotkey and to paste the transcript. The same permission lets
+   PrivoVoice read the few characters just before the cursor to decide whether a space is needed; they are
+   used for that decision only and are never stored, logged or sent anywhere.
 
 <details>
 <summary><b>Why no Input Monitoring?</b></summary>
