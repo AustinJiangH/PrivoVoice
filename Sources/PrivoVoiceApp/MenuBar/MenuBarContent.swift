@@ -1,5 +1,5 @@
-// The system-tray menu: quick navigation (Dashboard / Settings), the current
-// status + model in use, and Quit.
+// The system-tray menu: Dashboard, Settings, the model in use with its live
+// status (opens the Models page), and Quit.
 
 import SwiftUI
 import AppKit
@@ -10,39 +10,58 @@ struct MenuBarContent: View {
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        Button("Dashboard") {
-            NSApp.activate(ignoringOtherApps: true)
-            openWindow(id: WindowID.main)
-            env.route.select(.dashboard)
+        Button {
+            show(.dashboard)
+        } label: {
+            Label(SidebarItem.dashboard.title, systemImage: SidebarItem.dashboard.systemImage)
         }
-        Button("Settings") {
-            NSApp.activate(ignoringOtherApps: true)
-            openWindow(id: WindowID.main)
-            env.route.select(.settings)
-        }
-
-        Divider()
-
-        // Informational, non-interactive: live status + the model in use.
-        Label(env.appState.statusLabel, systemImage: env.appState.phase.menuBarSymbol)
-            .disabled(true)
-        if let spec = selectedSpec {
-            Text("Model: \(spec.displayName)")
-                .disabled(true)
-        } else {
-            Text("No model selected")
-                .disabled(true)
+        Button {
+            show(.settings)
+        } label: {
+            Label(SidebarItem.settings.title, systemImage: SidebarItem.settings.systemImage)
         }
 
         Divider()
 
-        Button("Quit PrivoVoice") {
+        // The model in use and its status, behind a dot in the status colour.
+        // Image + two Texts is what SwiftUI turns into an NSMenuItem with an
+        // image, a title and a subtitle (a second line); a `Label` with two
+        // Texts drops the second. The dot is a non-template image, so the
+        // menu keeps its colour.
+        Button {
+            show(.models)
+        } label: {
+            Image(nsImage: status.tone.dotImage)
+            Text(selectedSpec?.displayName ?? "Speech model")
+            Text(status.label)
+        }
+
+        Divider()
+
+        Button {
             NSApp.terminate(nil)
+        } label: {
+            Label("Quit \(AppInfo.name)", systemImage: "power")
         }
         .keyboardShortcut("q")
     }
 
+    private func show(_ page: SidebarItem) {
+        ActivationPolicyController.shared.showMainWindow(page, openWindow: openWindow)
+    }
+
     private var selectedSpec: ModelSpec? {
         env.settings.selectedModelID.flatMap(ModelCatalog.spec(id:))
+    }
+
+    private var status: TrayStatus {
+        TrayStatus.make(.init(
+            hasSelection: selectedSpec != nil,
+            isInstalled: selectedSpec.map(env.store.isInstalled) ?? false,
+            needsUpdate: selectedSpec.map(env.store.needsUpdate) ?? false,
+            accessibilityGranted: env.appState.pasteAuthorized,
+            shortcutActive: env.appState.hotkeyActive,
+            phase: env.appState.phase,
+            isModelWarming: env.appState.isModelWarming))
     }
 }

@@ -30,6 +30,7 @@ struct PrivoVoiceApp: App {
         // Drag the window from any empty background area, not just the toolbar.
         .windowBackgroundDragBehavior(.enabled)
         .defaultSize(width: 860, height: 560)
+        .commands { AppCommands() }
 
         MenuBarExtra {
             MenuBarContent()
