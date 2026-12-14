@@ -13,11 +13,13 @@ struct TrayStatus: Equatable {
         case neutral
         /// Ready to dictate: green.
         case ready
-        /// Needs the user: amber.
+        /// Dictation can't work until the user acts (model missing, no
+        /// Accessibility): red.
         case attention
-        /// Mic is live: the palette's listening colour.
+        /// Mic is live: green, like the HUD and the sidebar.
         case recording
-        /// Transcribing, polishing, warming up: the palette's working colour.
+        /// Busy or briefly waiting (transcribing, polishing, warming up,
+        /// shortcut paused): amber. It passes on its own.
         case working
     }
 
@@ -55,7 +57,8 @@ struct TrayStatus: Equatable {
         if !s.accessibilityGranted {
             return TrayStatus(label: "Shortcut off — needs Accessibility", tone: .attention)
         }
-        if !s.shortcutActive { return TrayStatus(label: "Shortcut paused", tone: .attention) }
+        // A paused shortcut turns itself back on: waiting, not a problem.
+        if !s.shortcutActive { return TrayStatus(label: "Shortcut paused", tone: .working) }
         return TrayStatus(label: "Ready", tone: .ready)
     }
 }
@@ -66,7 +69,8 @@ extension TrayStatus.Tone {
         switch self {
         case .neutral: return Palette.iconIdle
         case .ready, .recording: return Palette.success
-        case .attention, .working: return Palette.warning
+        case .working: return Palette.warning
+        case .attention: return Palette.danger
         }
     }
 

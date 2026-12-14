@@ -53,7 +53,7 @@ final class TrayMenuTests: XCTestCase {
 
     func testShortcutPaused() {
         XCTAssertEqual(status { $0.shortcutActive = false },
-                       TrayStatus(label: "Shortcut paused", tone: .attention))
+                       TrayStatus(label: "Shortcut paused", tone: .working))
     }
 
     func testListening() {
@@ -83,7 +83,7 @@ final class TrayMenuTests: XCTestCase {
         XCTAssertEqual(TrayStatus.Tone.neutral.token.light, Palette.iconIdle.light)
         XCTAssertEqual(TrayStatus.Tone.ready.token.light, Palette.success.light)
         XCTAssertEqual(TrayStatus.Tone.recording.token.light, Palette.success.light)
-        XCTAssertEqual(TrayStatus.Tone.attention.token.light, Palette.warning.light)
+        XCTAssertEqual(TrayStatus.Tone.attention.token.light, Palette.danger.light)
         XCTAssertEqual(TrayStatus.Tone.working.token.light, Palette.warning.light)
         XCTAssertEqual(TrayStatus.Tone.working.token.dark, Palette.warning.dark)
     }
@@ -92,7 +92,8 @@ final class TrayMenuTests: XCTestCase {
     /// template image in the text colour).
     func testDotIsColouredAndNotTemplate() throws {
         for (tone, expected) in [(TrayStatus.Tone.ready, Palette.success.light),
-                                 (.attention, Palette.warning.light),
+                                 (.attention, Palette.danger.light),
+                                 (.working, Palette.warning.light),
                                  (.neutral, Palette.iconIdle.light)] {
             let image = tone.dotImage
             XCTAssertFalse(image.isTemplate)
@@ -103,7 +104,8 @@ final class TrayMenuTests: XCTestCase {
         }
         let dark = try centrePixel(of: TrayStatus.Tone.attention.dotImage,
                                    appearance: NSAppearance(named: .darkAqua)!)
-        XCTAssertEqual(dark.green, Palette.warning.dark.green, accuracy: 0.02)
+        XCTAssertEqual(dark.green, Palette.danger.dark.green, accuracy: 0.02)
+        XCTAssertEqual(dark.red, Palette.danger.dark.red, accuracy: 0.02)
     }
 
     private func centrePixel(of image: NSImage, appearance: NSAppearance) throws -> RGB {
