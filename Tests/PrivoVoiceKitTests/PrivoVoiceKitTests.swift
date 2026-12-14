@@ -145,6 +145,43 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(AppSettings(storeURL: store).modelsDirectory, AppSettings.defaultModelsDirectory)
     }
 
+    /// A settings.json from a version that still had the "Add a space before
+    /// each dictation" toggle loads without error and keeps every other value.
+    @MainActor
+    func testLegacyAutoSpacingKeyIsIgnored() throws {
+        let store = tempStore()
+        try FileManager.default.createDirectory(
+            at: store.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let legacy = """
+            {
+              "autoCopy" : false,
+              "autoSpacing" : false,
+              "hasCompletedOnboarding" : true,
+              "localeIdentifier" : "fr-FR",
+              "selectedModelID" : "granite-speech-4.1-2b-nar",
+              "showLiveTranscription" : false,
+              "telemetryEnabled" : true,
+              "transcriptPosition" : "bottom"
+            }
+            """
+        try Data(legacy.utf8).write(to: store)
+
+        let s = AppSettings(storeURL: store)
+        XCTAssertFalse(s.autoCopy)
+        XCTAssertTrue(s.hasCompletedOnboarding)
+        XCTAssertEqual(s.localeIdentifier, "fr-FR")
+        XCTAssertEqual(s.selectedModelID, "granite-speech-4.1-2b-nar")
+        XCTAssertFalse(s.showLiveTranscription)
+        XCTAssertTrue(s.telemetryEnabled)
+        XCTAssertEqual(s.transcriptPosition, .bottom)
+
+        // Saving again drops the obsolete key and keeps the rest.
+        s.saveNow()
+        let rewritten = try String(contentsOf: store, encoding: .utf8)
+        XCTAssertFalse(rewritten.contains("autoSpacing"))
+        XCTAssertEqual(AppSettings(storeURL: store).localeIdentifier, "fr-FR")
+    }
+
     @MainActor
     func testDefaultsWhenNoFile() {
         let s = AppSettings(storeURL: tempStore())

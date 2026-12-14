@@ -775,7 +775,7 @@ final class FormatterControllerTests: XCTestCase {
     }
 
     /// Run one start/stop session with formatting enabled and return the
-    /// delivered transcript (autoSpacing left ON, matching existing tests).
+    /// delivered (bare) transcript.
     @MainActor
     private func runSession(
         _ controller: DictationController, _ appState: AppState
@@ -795,7 +795,7 @@ final class FormatterControllerTests: XCTestCase {
         // Default settings: formatFinalTranscript == false.
         controller.formatterModelPath = { "/tmp/never-used" }
         let delivered = await runSession(controller, appState)
-        XCTAssertEqual(delivered, " raw transcript")
+        XCTAssertEqual(delivered, "raw transcript")
         let calls = await engine.formatCalls
         XCTAssertEqual(calls, 0)
     }
@@ -807,9 +807,9 @@ final class FormatterControllerTests: XCTestCase {
         settings.formatFinalTranscript = true
         controller.formatterModelPath = { "/tmp/formatter-model" }
         let delivered = await runSession(controller, appState)
-        // Formatted text, with the autoSpacing separator applied on top.
-        XCTAssertEqual(delivered, " Polished transcript.")
-        XCTAssertEqual(appState.lastTranscript, " Polished transcript.")
+        // Formatted text, bare (no separator: that is decided at insertion).
+        XCTAssertEqual(delivered, "Polished transcript.")
+        XCTAssertEqual(appState.lastTranscript, "Polished transcript.")
         let calls = await engine.formatCalls
         XCTAssertEqual(calls, 1)
     }
@@ -822,7 +822,7 @@ final class FormatterControllerTests: XCTestCase {
         settings.formatFinalTranscript = true
         controller.formatterModelPath = { "/tmp/formatter-model" }
         let delivered = await runSession(controller, appState)
-        XCTAssertEqual(delivered, " raw transcript")
+        XCTAssertEqual(delivered, "raw transcript")
     }
 
     @MainActor
@@ -835,7 +835,7 @@ final class FormatterControllerTests: XCTestCase {
         controller.formatTimeoutSeconds = 0.2
         let started = Date()
         let delivered = await runSession(controller, appState)
-        XCTAssertEqual(delivered, " raw transcript")
+        XCTAssertEqual(delivered, "raw transcript")
         // The raw text must arrive at ~the timeout, not after the 60 s hang:
         // the group's implicit drain only returns promptly because cancelAll()
         // genuinely cancels the format child.
@@ -854,7 +854,7 @@ final class FormatterControllerTests: XCTestCase {
         settings.formatFinalTranscript = true
         controller.formatterModelPath = { nil }   // "not installed"
         let delivered = await runSession(controller, appState)
-        XCTAssertEqual(delivered, " raw transcript")
+        XCTAssertEqual(delivered, "raw transcript")
         let calls = await engine.formatCalls
         XCTAssertEqual(calls, 0)
     }

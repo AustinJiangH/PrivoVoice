@@ -201,7 +201,7 @@ final class DictationControllerTests: XCTestCase {
         await waitUntil { await engine.beginCount == 2 }
         controller.stop()
         await waitUntil { appState.phase == .idle }
-        XCTAssertEqual(appState.lastTranscript, " Hello.")
+        XCTAssertEqual(appState.lastTranscript, "Hello.")
         let ends = await engine.endCount
         XCTAssertEqual(ends, 2)
         XCTAssertFalse(appState.isModelWarming)
@@ -315,11 +315,10 @@ final class DictationControllerTests: XCTestCase {
         controller.start()
         controller.stop()
         await waitUntil { appState.phase == .idle }
-        // autoSpacing defaults ON: the trimmed transcript is delivered with a
-        // single leading separator space so back-to-back dictations don't run
-        // together. (Trimming still collapses the engine's surrounding padding.)
-        XCTAssertEqual(delivered, " Hello, world.")
-        XCTAssertEqual(appState.lastTranscript, " Hello, world.")
+        // The bare, trimmed transcript is delivered and stored: any separating
+        // space is decided later, at insertion time, by the app layer.
+        XCTAssertEqual(delivered, "Hello, world.")
+        XCTAssertEqual(appState.lastTranscript, "Hello, world.")
     }
 
     @MainActor
@@ -456,7 +455,7 @@ final class MicFailureTests: XCTestCase {
         await waitUntil { appState.phase == .idle }
         let fed = await engine.fedSamples
         XCTAssertEqual(fed, 200)
-        XCTAssertEqual(appState.lastTranscript, " Hello.")
+        XCTAssertEqual(appState.lastTranscript, "Hello.")
         XCTAssertNil(appState.notice)
     }
 
