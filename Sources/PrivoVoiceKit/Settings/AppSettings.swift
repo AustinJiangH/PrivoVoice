@@ -41,12 +41,6 @@ public final class AppSettings {
     public var autoCopy: Bool {
         didSet { scheduleSave() }
     }
-    /// Insert a single leading space before each delivered transcript so
-    /// back-to-back dictations don't run together (some models omit boundary
-    /// whitespace). Default on.
-    public var autoSpacing: Bool {
-        didSet { scheduleSave() }
-    }
     /// Push-to-talk hotkey: hold to record, release to transcribe.
     public var hotkey: KeyCombo {
         didSet { scheduleSave() }
@@ -171,7 +165,6 @@ public final class AppSettings {
             self.modelsDirectory = Self.resolvedModelsDirectory(persisted.modelsDirectory)
             self.selectedModelID = persisted.selectedModelID
             self.autoCopy = persisted.autoCopy ?? true
-            self.autoSpacing = persisted.autoSpacing ?? true
             self.hotkey = persisted.hotkey ?? .defaultCombo
             self.toggleHotkey = persisted.toggleHotkey ?? .unset
             self.mousePushToTalkButton = persisted.mousePushToTalkButton
@@ -191,7 +184,6 @@ public final class AppSettings {
             self.modelsDirectory = Self.defaultModelsDirectory
             self.selectedModelID = nil
             self.autoCopy = true
-            self.autoSpacing = true
             self.hotkey = .defaultCombo
             self.toggleHotkey = .unset
             self.mousePushToTalkButton = nil
@@ -258,7 +250,6 @@ public final class AppSettings {
             modelsDirectory: modelsDirectory == Self.defaultModelsDirectory ? nil : modelsDirectory,
             selectedModelID: selectedModelID,
             autoCopy: autoCopy,
-            autoSpacing: autoSpacing,
             hotkey: hotkey,
             toggleHotkey: toggleHotkey,
             mousePushToTalkButton: mousePushToTalkButton,
@@ -281,12 +272,12 @@ public final class AppSettings {
     // MARK: On-disk shape
 
     /// Every field optional so adding new settings never fails to decode an old
-    /// file (forward/backward compatible).
+    /// file (forward/backward compatible). Keys no longer used (e.g. the removed
+    /// `autoSpacing`) are simply ignored by the decoder.
     struct Persisted: Codable {
         var modelsDirectory: URL?
         var selectedModelID: String?
         var autoCopy: Bool?
-        var autoSpacing: Bool?
         var hotkey: KeyCombo?
         var toggleHotkey: KeyCombo?
         var mousePushToTalkButton: MouseChord?

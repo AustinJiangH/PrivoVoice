@@ -15,12 +15,16 @@ enum Paster {
     /// Virtual key code for the `v` key on a US layout.
     private static let vKeyCode: CGKeyCode = 0x09
 
-    /// Put `text` on the clipboard and paste it at the cursor.
+    /// Paste `separator + text` at the cursor.
     ///
-    /// - Parameter keepInClipboard: when `false`, the prior clipboard contents
-    ///   are restored shortly after pasting (so a transcript doesn't clobber the
-    ///   user's clipboard when auto-copy is off).
-    static func deliver(_ text: String, keepInClipboard: Bool) {
+    /// - Parameters:
+    ///   - separator: leading spacing decided at insertion time ("", " " or
+    ///     "\n"); pasted but never left on the clipboard.
+    ///   - keepInClipboard: when `true` the clipboard ends up holding the bare
+    ///     `text`; when `false` the prior clipboard contents are restored
+    ///     shortly after pasting (so a transcript doesn't clobber the user's
+    ///     clipboard when auto-copy is off).
+    static func deliver(_ text: String, separator: String = "", keepInClipboard: Bool) {
         guard !text.isEmpty else { return }
         let pb = NSPasteboard.general
         // Snapshot ALL types (not just string) so a non-text clipboard — image,
@@ -28,11 +32,13 @@ enum Paster {
         let restore = keepInClipboard ? nil : snapshot(pb)
 
         pb.clearContents()
-        pb.setString(text, forType: .string)
+        pb.setString(separator + text, forType: .string)
+        let pasted = pb.changeCount
 
-        // Let the pasteboard settle, then paste. Restore the prior clipboard once
-        // the paste has been consumed (best-effort: a very slow target app could
-        // still read late).
+        // Let the pasteboard settle, then paste. Afterwards — once the paste
+        // has been consumed (best-effort: a very slow target app could still
+        // read late) — restore the prior clipboard, or swap the pasted
+        // `separator + text` for the bare text the user asked to keep.
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 50_000_000)
             postPaste()
@@ -40,6 +46,12 @@ enum Paster {
                 try? await Task.sleep(nanoseconds: 400_000_000)
                 pb.clearContents()
                 if !restore.isEmpty { pb.writeObjects(restore) }
+            } else if !separator.isEmpty {
+                try? await Task.sleep(nanoseconds: 400_000_000)
+                // Only if nobody has copied something else in the meantime.
+                guard pb.changeCount == pasted else { return }
+                pb.clearContents()
+                pb.setString(text, forType: .string)
             }
         }
     }

@@ -17,10 +17,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let env = AppEnvironment.shared
 
-        // Deliver the final transcript: paste at the cursor, optionally keeping
-        // it on the clipboard.
+        // Deliver the final transcript: paste at the cursor with context-aware
+        // leading spacing, optionally keeping the bare text on the clipboard.
         env.dictation.onFinalTranscript = { text in
-            Paster.deliver(text, keepInClipboard: env.settings.autoCopy)
+            TranscriptDelivery.shared.deliver(text, keepInClipboard: env.settings.autoCopy)
         }
 
         // Floating status HUD (top-center), driven by AppState.
