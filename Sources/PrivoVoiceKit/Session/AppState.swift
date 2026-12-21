@@ -27,6 +27,20 @@ public enum DictationPhase: String, Sendable, Hashable {
     public var isActive: Bool { self != .idle }
 }
 
+/// The speech model kept crashing the engine process while loading, so the
+/// app stopped respawning it. Shown in the tray and on the Models page until
+/// the user asks to try again (or picks another model).
+public struct ModelLoadFailure: Equatable, Sendable {
+    /// Catalog id of the model that failed.
+    public let modelID: String
+    /// Full explanation for the Models page / Settings.
+    public let message: String
+    public init(modelID: String, message: String) {
+        self.modelID = modelID
+        self.message = message
+    }
+}
+
 @MainActor
 @Observable
 public final class AppState {
@@ -58,6 +72,12 @@ public final class AppState {
     /// switching models). Status surfaces say "Warming up model…" instead of
     /// a misleading "Transcribing…" while this is set.
     public private(set) var isModelWarming = false
+    /// The engine crashed with the model in use and a background reload is
+    /// pending or running (bounded retries with backoff).
+    public private(set) var isRecoveringModel = false
+    /// Set once the model crashed the engine too many times in a row; the app
+    /// stops reloading it until `DictationController.retryModelLoad()`.
+    public private(set) var modelLoadFailure: ModelLoadFailure?
     /// Accessibility is granted — needed only to paste the transcript.
     public private(set) var pasteAuthorized = false
 
@@ -69,6 +89,8 @@ public final class AppState {
     // Mutators are funnelled through the controller; kept internal to the module.
     func setPhase(_ p: DictationPhase) { phase = p }
     func setModelWarming(_ v: Bool) { isModelWarming = v }
+    func setRecoveringModel(_ v: Bool) { isRecoveringModel = v }
+    func setModelLoadFailure(_ f: ModelLoadFailure?) { modelLoadFailure = f }
     /// The phase label, except "Warming up model…" while a released
     /// utterance is really waiting on the model to load.
     public var statusLabel: String {
@@ -109,6 +131,11 @@ public final class AppState {
         state.recordingStartDate = Date().addingTimeInterval(-elapsed)
         state.recordingLimitSeconds = limitSeconds
         return state
+    }
+
+    /// Previews / snapshots: show the "Model failed to load" state.
+    public func previewModelLoadFailure(_ failure: ModelLoadFailure?) {
+        modelLoadFailure = failure
     }
     #endif
 }

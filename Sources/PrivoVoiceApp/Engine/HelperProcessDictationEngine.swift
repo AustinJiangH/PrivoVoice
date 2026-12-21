@@ -2,10 +2,19 @@
 //
 // Spawns `PrivoVoiceHelper` lazily, keeps it resident across utterances, and
 // forwards begin/audio/end over the stdio protocol. If the sidecar dies, the
-// reader hits EOF, any in-flight `end()` fails cleanly, and the next `begin()`
-// respawns it — the UI process is never taken down by an engine crash.
+// reader hits EOF (or, should something else still hold its pipe open, the
+// process's termination handler fires), any in-flight `begin()`/`end()` fails
+// with `DictationEngineError.crashed`, and the next `begin()` respawns it — the
+// UI process is never taken down by an engine crash. Whether to respawn, and
+// how often, is the session's call (see `DictationController`).
+//
+// Requests are written on a per-process serial queue, never on the actor: a
+// sidecar that stops reading (busy, or suspended while the crash reporter
+// runs) would otherwise block the actor in `write(2)` once the pipe fills, and
+// with it every timeout and the termination handling that unsticks the UI.
 
 import Foundation
+import os
 import PrivoVoiceKit
 import PrivoVoiceIPC
 import VoixfulEngine
@@ -13,8 +22,16 @@ import VoixfulEngine
 public actor HelperProcessDictationEngine: DictationEngine {
     private let helperURL: URL
 
+    private static let log = Logger(subsystem: "com.privovoice.app", category: "engine")
+
     private var process: Process?
-    private var stdin: FileHandle?
+    private var stdin: RequestWriter?
+    /// A begin succeeded and its `end()`/`cancel()` hasn't come yet.
+    private var sessionOpen = false
+    /// The sidecar died while a session was open (between begin and end, so
+    /// nothing was pending to fail): the coming `end()` throws `.crashed`
+    /// instead of returning an empty transcript.
+    private var sessionLostToCrash = false
     private var consumeTask: Task<Void, Never>?
     private var onPartial: (@Sendable (String) -> Void)?
     private var onModelLoading: (@Sendable (Bool) -> Void)?
@@ -82,6 +99,8 @@ public actor HelperProcessDictationEngine: DictationEngine {
         try ensureRunning()
         self.onPartial = onPartial
         self.onModelLoading = onModelLoading
+        sessionOpen = false
+        sessionLostToCrash = false
         // Await the sidecar's ack so a bad model/backend surfaces as a thrown
         // error here (not a silent empty transcript later).
         try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, Error>) in
@@ -95,6 +114,7 @@ public actor HelperProcessDictationEngine: DictationEngine {
                 await self?.timedOut(begin: true)
             }
         }
+        sessionOpen = true
     }
 
     public func feed(_ samples: [Float]) {
@@ -102,7 +122,15 @@ public actor HelperProcessDictationEngine: DictationEngine {
     }
 
     public func end() async throws -> String {
-        guard process != nil else { return "" }
+        let wasOpen = sessionOpen
+        sessionOpen = false
+        guard process != nil else {
+            if wasOpen || sessionLostToCrash {
+                sessionLostToCrash = false
+                throw DictationEngineError.crashed
+            }
+            return ""
+        }
         return try await withCheckedThrowingContinuation { continuation in
             pendingEnd = continuation
             send(.end)
@@ -115,6 +143,8 @@ public actor HelperProcessDictationEngine: DictationEngine {
     }
 
     public func cancel() {
+        sessionOpen = false
+        sessionLostToCrash = false
         send(.cancel)
         resumeBegin(.failure(HelperError.cancelled))
         resumeEnd(.success(""))
@@ -227,12 +257,25 @@ public actor HelperProcessDictationEngine: DictationEngine {
         proc.standardInput = inPipe
         proc.standardOutput = outPipe
         // stderr inherits the parent's for debug visibility.
+        let generation = processGeneration + 1
+        // Backstop for EOF: if anything else still holds the sidecar's stdout
+        // open, the reader never sees EOF — the exit itself still reaches us.
+        // A short grace lets the EOF path (which first drains the frames the
+        // sidecar wrote before dying) win the usual race.
+        proc.terminationHandler = { [weak self] process in
+            let reason = process.terminationReason == .uncaughtSignal ? "signal" : "exit"
+            let status = process.terminationStatus
+            Self.log.error("engine helper ended: \(reason, privacy: .public) \(status, privacy: .public)")
+            Task { [weak self] in
+                try? await Task.sleep(nanoseconds: 250_000_000)
+                await self?.handleTermination(generation: generation)
+            }
+        }
         try proc.run()
 
-        processGeneration += 1
-        let generation = processGeneration
+        processGeneration = generation
         self.process = proc
-        self.stdin = inPipe.fileHandleForWriting
+        self.stdin = RequestWriter(inPipe.fileHandleForWriting)
 
         // Decode the sidecar's stdout on a dedicated thread, funnel through an
         // ordered stream so partials always precede the final they belong to.
@@ -301,10 +344,20 @@ public actor HelperProcessDictationEngine: DictationEngine {
     /// state so the next `begin()` respawns it.
     private func handleTermination(generation: Int) {
         guard generation == processGeneration else { return }   // stale reader
+        // Handle each death once (EOF and the termination handler both report
+        // it); frames from the dead process are dropped from here on.
+        processGeneration += 1
         formatInFlight = false
-        resumeBegin(.failure(HelperError.crashed))
-        resumeEnd(.failure(HelperError.crashed))
-        resumeFormat(.failure(HelperError.crashed))
+        if sessionOpen {
+            sessionOpen = false
+            sessionLostToCrash = true
+        }
+        // Whatever was loading isn't any more — the UI must not keep
+        // saying "Warming up" for a dead process.
+        onModelLoading?(false)
+        resumeBegin(.failure(DictationEngineError.crashed))
+        resumeEnd(.failure(DictationEngineError.crashed))
+        resumeFormat(.failure(DictationEngineError.crashed))
         process = nil
         stdin = nil
         onPartial = nil
@@ -324,8 +377,7 @@ public actor HelperProcessDictationEngine: DictationEngine {
     }
 
     private func send(_ request: EngineRequest) {
-        guard let stdin else { return }
-        try? stdin.write(contentsOf: request.encoded())
+        stdin?.send(request.encoded())
     }
 
     private func resumeBegin(_ result: Result<Void, Error>) {
@@ -350,18 +402,34 @@ public actor HelperProcessDictationEngine: DictationEngine {
     }
 
     enum HelperError: Error, CustomStringConvertible {
-        case crashed
         case timeout
         case cancelled
         case engine(String)
         var description: String {
             switch self {
-            case .crashed: return "The transcription engine process stopped unexpectedly."
             case .timeout: return "The transcription engine stopped responding."
             case .cancelled: return "Cancelled."
             case .engine(let m): return m
             }
         }
+    }
+}
+
+/// Writes request frames to one sidecar's stdin on its own serial queue, in
+/// order, so a full pipe never blocks the engine actor. SIGPIPE is disabled on
+/// the descriptor: writing to a dead sidecar fails with EPIPE (ignored — the
+/// termination path reports the crash) instead of killing the app.
+private final class RequestWriter: @unchecked Sendable {
+    private let handle: FileHandle
+    private let queue = DispatchQueue(label: "com.privovoice.engine.writer")
+
+    init(_ handle: FileHandle) {
+        self.handle = handle
+        _ = fcntl(handle.fileDescriptor, F_SETNOSIGPIPE, 1)
+    }
+
+    func send(_ data: Data) {
+        queue.async { [handle] in try? handle.write(contentsOf: data) }
     }
 }
 

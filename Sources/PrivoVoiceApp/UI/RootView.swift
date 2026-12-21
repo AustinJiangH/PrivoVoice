@@ -244,13 +244,16 @@ private struct StatusFooter: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            StatusDot(color: env.appState.phase.statusColor)
+            StatusDot(color: modelFailed && env.appState.phase == .idle
+                      ? Theme.danger : env.appState.phase.statusColor)
             VStack(alignment: .leading, spacing: 1) {
                 Text(inUseModel?.displayName ?? "No model selected")
                     .font(.system(size: 12.5, weight: .medium))
                     .foregroundStyle(inUseModel == nil ? Theme.textMuted : Theme.navText)
                     .lineLimit(1)
-                Text(needsUpdate ? "Needs an update — see Models" : env.appState.statusLabel)
+                Text(needsUpdate ? "Needs an update — see Models"
+                     : modelFailed ? "Failed to load — see Models"
+                     : env.appState.statusLabel)
                     .font(Typeface.caption)
                     .foregroundStyle(Theme.textMuted)
                     .lineLimit(1)
@@ -262,6 +265,12 @@ private struct StatusFooter: View {
 
     private var inUseModel: ModelSpec? {
         env.settings.selectedModelID.flatMap(ModelCatalog.spec(id:))
+    }
+
+    /// The selected model crashed the engine too often and was given up on.
+    private var modelFailed: Bool {
+        guard let failure = env.appState.modelLoadFailure else { return false }
+        return failure.modelID == inUseModel?.id
     }
 
     /// The selected model only has a build from an earlier release on disk.

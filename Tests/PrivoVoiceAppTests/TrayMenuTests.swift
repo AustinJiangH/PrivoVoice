@@ -78,6 +78,21 @@ final class TrayMenuTests: XCTestCase {
                        TrayStatus(label: "Polishing…", tone: .working))
     }
 
+    func testModelFailedToLoadIsRedAndOutranksTheRest() {
+        XCTAssertEqual(status { $0.modelFailed = true },
+                       TrayStatus(label: "Model failed to load", tone: .attention))
+        XCTAssertEqual(status { $0.modelFailed = true; $0.shortcutActive = false }.label,
+                       "Model failed to load")
+        XCTAssertEqual(status { $0.modelFailed = true; $0.isRecoveringModel = true }.tone, .attention)
+        // A press in flight still shows its phase, never a stale warming label.
+        XCTAssertEqual(status { $0.modelFailed = true; $0.phase = .transcribing }.label, "Transcribing…")
+    }
+
+    func testReloadingAfterACrash() {
+        XCTAssertEqual(status { $0.isRecoveringModel = true },
+                       TrayStatus(label: "Reloading model…", tone: .working))
+    }
+
     /// The tray uses the window's status palette, as `DictationPhase.statusColor` does.
     func testTonesUseTheStatusPalette() {
         XCTAssertEqual(TrayStatus.Tone.neutral.token.light, Palette.iconIdle.light)
@@ -149,5 +164,21 @@ final class TrayMenuTests: XCTestCase {
         XCTAssertNotNil(items[5].image)
         XCTAssertEqual(items[5].keyEquivalent, "q")
         XCTAssertEqual(items[5].keyEquivalentModifierMask, .command)
+    }
+
+    /// After the model failed to load: a red "Model failed to load" row and a
+    /// "Try again" item under it.
+    func testMenuOffersTryAgainWhenTheModelFailed() throws {
+        let env = try SampleEnvironment.make(for: self, selection: .dashboard, withUsage: false)
+        env.appState.setPasteAuthorized(true)
+        env.appState.previewModelLoadFailure(ModelLoadFailure(
+            modelID: SampleEnvironment.selectedModelID, message: "It crashed."))
+        let menu = NSHostingMenu(rootView: MenuBarContent().environment(env))
+        menu.update()
+        let titles = menu.items.map { $0.isSeparatorItem ? "---" : $0.title }
+        let spec = try XCTUnwrap(ModelCatalog.spec(id: SampleEnvironment.selectedModelID))
+        XCTAssertEqual(titles, ["Dashboard", "Settings", "---", spec.displayName,
+                                "Try Loading the Model Again", "---", "Quit PrivoVoice"])
+        XCTAssertEqual(menu.items[3].subtitle, "Model failed to load")
     }
 }
