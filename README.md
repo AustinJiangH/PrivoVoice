@@ -55,6 +55,7 @@ flowchart LR
 - 🧠 **Your choice of model** — sixteen on-device models from 0.24 B to 2.5 B (best punctuation), covering 25+ languages. Pick the language you speak, or let Cohere Transcribe 2 and Nemotron 3.5 detect it. Download in-app; the Models tab organizes them by use case.
 - ✍️ **Optional auto-polish** — an on-device LLM (Qwen3 1.7B, MLX 4-bit, ~1 GB opt-in download) fixes punctuation and mis-hearings, strips filler words, applies spoken self-corrections ("Monday — no wait, Tuesday" keeps only Tuesday), and formats spoken enumerations as numbered lists. Each behavior is its own toggle, all **off by default**; adds ~0.1–0.35 s per dictation once warm.
 - 📊 **Dashboard** — minutes spoken, words typed, playful equivalents ("2.3× a sitcom episode"), and charts by day, hour, and model. Computed and stored locally, like everything else.
+- 💾 **Storage page** — see what PrivoVoice keeps on disk (models, the formatter, Core AI's compiled-model cache, your dictation history) and clear the model cache or caches left by older macOS versions in one click.
 - 🚀 **Guided onboarding** — pick what you'll use it for, get a model recommendation, choose your talk key, grant permissions. Dictating in minutes.
 - 🛡️ **Minimal permissions** — Microphone + Accessibility only. **No Input Monitoring, ever.**
 - 🧩 **Crash-isolated** — the model runs in a separate process, so an engine hiccup can't take the app down.
@@ -229,7 +230,7 @@ The app splits into portable and macOS-only pieces so the non-UI logic could pow
 
 - **`PrivoVoiceKit`** *(portable)* — model catalog, download/store, settings, `AudioCapture`, `DictationController`, the `DictationEngine` protocol + in-process engine, usage telemetry (all local), and the optional transcript formatter (`Formatting/`: MLX LLM with prefix-KV caching). No AppKit/SwiftUI.
 - **`PrivoVoiceIPC`** *(portable)* — the tiny stdio wire protocol shared by both processes.
-- **`PrivoVoiceApp`** *(macOS)* — SwiftUI UI (Dashboard + Models + Settings), onboarding, HUD, menu bar, hotkey, paste, and the sidecar-spawning engine.
+- **`PrivoVoiceApp`** *(macOS)* — SwiftUI UI (Dashboard + Settings + Models + Storage), onboarding, HUD, menu bar, hotkey, paste, and the sidecar-spawning engine.
 - **`PrivoVoiceHelper`** *(macOS)* — the resident engine process (the sidecar); also hosts the resident formatter LLM when transcript polish is on.
 
 The split hides behind the `DictationEngine` protocol: macOS injects the sidecar;

@@ -1,4 +1,4 @@
-// The main window: a white sidebar (Dashboard / Settings / Models) beside the
+// The main window: a white sidebar (Dashboard / Settings / Models / Storage) beside the
 // selected pane, on the page colour.
 
 import AppKit
@@ -8,7 +8,7 @@ import PrivoVoiceKit
 
 /// Sidebar destinations.
 enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
-    case dashboard, settings, models
+    case dashboard, settings, models, storage
     var id: String { rawValue }
 
     var title: String {
@@ -16,6 +16,7 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
         case .dashboard: return "Dashboard"
         case .settings: return "Settings"
         case .models: return "Models"
+        case .storage: return "Storage"
         }
     }
     var systemImage: String {
@@ -23,6 +24,7 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
         case .dashboard: return "chart.xyaxis.line"
         case .settings: return "gearshape"
         case .models: return "square.stack.3d.up"
+        case .storage: return "internaldrive"
         }
     }
 }
@@ -84,6 +86,7 @@ struct RootView: View {
         case .dashboard: DashboardPane()
         case .settings: SettingsPane()
         case .models: ModelsPane()
+        case .storage: StoragePane()
         }
     }
 

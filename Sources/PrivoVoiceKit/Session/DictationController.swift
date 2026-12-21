@@ -95,6 +95,9 @@ public final class DictationController {
     /// A background warm-up in flight (`warmUpModel`). A session that starts
     /// meanwhile opens the mic at once and begins after it.
     private var warmTask: Task<Void, Never>?
+    /// Bumped per warm-up (and by `reloadModel`): a superseded warm-up's
+    /// outcome and its `warmTask` reset are ignored.
+    private var warmGeneration = 0
     /// Model path (+ options) the engine was last asked to pre-warm the
     /// formatter for — debounces `warmFormatterIfNeeded` (re-warming is
     /// harmless but pointless). Cleared by `unloadFormatterIfIdle()` so a
@@ -530,35 +533,110 @@ public final class DictationController {
     public func warmUpModel() {
         guard active == nil, !finalizing, warmTask == nil,
               let (spec, url) = resolveModel(), url.path != warmModelPath else { return }
+        guard warmableAfterFailure(spec) else { return }
+        warmGeneration += 1
+        let generation = warmGeneration
+        warmTask = Task { @MainActor in
+            defer { if warmGeneration == generation { warmTask = nil } }
+            await warm(spec: spec, url: url, generation: generation)
+        }
+    }
+
+    /// Whether `spec` may be (re)loaded on our own: not after the app gave up
+    /// on it. Another model selected since then gets a fresh start.
+    private func warmableAfterFailure(_ spec: ModelSpec) -> Bool {
         if let failure = appState.modelLoadFailure {
-            // Gave up on this model: never respawn the engine for it on our
-            // own. Another model is selected now: that one gets a fresh start.
-            if failure.modelID == spec.id { return }
+            if failure.modelID == spec.id { return false }
             appState.setModelLoadFailure(nil)
         }
+        return true
+    }
+
+    /// The warm-up itself: a silent throwaway utterance. Its outcome is
+    /// ignored once a newer warm-up (or `reloadModel`) superseded it.
+    private func warm(spec: ModelSpec, url: URL, generation: Int) async {
         let engine = self.engine
         let locale = spec.transcriberLocale(forSetting: settings.localeIdentifier)
         let sampleRate = 16_000.0
-        warmTask = Task { @MainActor in
-            defer { warmTask = nil }
-            do {
-                try await engine.begin(
-                    modelURL: url, backend: spec.backend, locale: locale,
-                    format: AudioStreamFormat(sampleRate: sampleRate, channels: 1),
-                    onPartial: { _ in })
-                await engine.feed([Float](repeating: 0, count: Int(sampleRate / 2)))
-                _ = try await engine.end()
-                warmModelPath = url.path
-                markModelHealthy(url.path)
-            } catch {
-                if Self.isCrash(error) {
-                    handleEngineCrash(spec: spec, modelPath: url.path, during: "warm-up")
-                } else {
-                    // Best-effort: the first real dictation cold-loads as before.
-                    appState.setRecoveringModel(false)
-                }
+        do {
+            try await engine.begin(
+                modelURL: url, backend: spec.backend, locale: locale,
+                format: AudioStreamFormat(sampleRate: sampleRate, channels: 1),
+                onPartial: { _ in })
+            await engine.feed([Float](repeating: 0, count: Int(sampleRate / 2)))
+            _ = try await engine.end()
+            guard warmGeneration == generation else { return }
+            warmModelPath = url.path
+            markModelHealthy(url.path)
+        } catch {
+            guard warmGeneration == generation else { return }
+            if Self.isCrash(error) {
+                handleEngineCrash(spec: spec, modelPath: url.path, during: "warm-up")
+            } else {
+                // Best-effort: the first real dictation cold-loads as before.
+                appState.setRecoveringModel(false)
             }
         }
+    }
+
+    /// The model is being reloaded around `reloadModel`'s work.
+    public private(set) var isReloadingModel = false
+
+    /// Unload the speech model, run `work` while nothing holds it (e.g.
+    /// delete its Core AI cache), then load the selected model again, with
+    /// "Warming up" showing until it is ready. Refused (returns false) while
+    /// dictating or already reloading. A dictation started meanwhile opens
+    /// the mic at once and begins after the reload, as after any warm-up.
+    /// `work` runs off the main thread; its error is rethrown after the
+    /// reload (the model is re-warmed either way).
+    @discardableResult
+    public func reloadModel(around work: @escaping @Sendable () throws -> Void) async throws -> Bool {
+        guard active == nil, !finalizing, !isReloadingModel else { return false }
+        isReloadingModel = true
+        defer { isReloadingModel = false }
+        retryTask?.cancel(); retryTask = nil
+        // "Warming up" covers a pending crash-recovery reload from here on.
+        appState.setRecoveringModel(false)
+
+        // Supersede any warm-up in flight: its late outcome is ignored, and
+        // unloading below fails its pending request promptly.
+        warmGeneration += 1
+        let generation = warmGeneration
+        let previous = warmTask
+        let pendingResidency = residencyTask
+        let engine = self.engine
+        let target = resolveModel()
+        if target != nil { appState.setModelWarming(true) }
+
+        let task = Task { @MainActor () -> Error? in
+            await pendingResidency?.value
+            await engine.unloadSpeechModel()
+            await previous?.value
+            warmModelPath = nil
+            // The sidecar's resident formatter went with it: warm it again later.
+            warmedFormatterPath = nil
+            warmedFormatterOptions = nil
+            formatterMaybeResident = false
+            var failure: Error?
+            do {
+                try await Task.detached(priority: .userInitiated) { try work() }.value
+            } catch {
+                failure = error
+            }
+            if let (spec, url) = resolveModel(), warmableAfterFailure(spec) {
+                await warm(spec: spec, url: url, generation: generation)
+            }
+            return failure
+        }
+        warmTask = Task { @MainActor in
+            defer { if warmGeneration == generation { warmTask = nil } }
+            _ = await task.value
+        }
+        let failure = await task.value
+        if active == nil { appState.setModelWarming(false) }
+        if active == nil, !finalizing { syncResidencyAfterSession() }
+        if let failure { throw failure }
+        return true
     }
 
     /// "Try again" after "Model failed to load": forget the crash history and

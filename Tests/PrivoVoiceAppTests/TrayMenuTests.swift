@@ -68,6 +68,12 @@ final class TrayMenuTests: XCTestCase {
                        TrayStatus(label: "Warming up…", tone: .working))
     }
 
+    /// Idle while the model is prepared again (Storage → Clear model cache).
+    func testWarmingUpWhileIdleAfterCacheClear() {
+        XCTAssertEqual(status { $0.isModelWarming = true },
+                       TrayStatus(label: "Warming up…", tone: .working))
+    }
+
     func testTranscribing() {
         XCTAssertEqual(status { $0.phase = .transcribing },
                        TrayStatus(label: "Transcribing…", tone: .working))
