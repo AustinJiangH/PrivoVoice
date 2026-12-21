@@ -70,6 +70,8 @@ final class ScreenSnapshotTests: XCTestCase {
                 return AnyView(RootView().environment(env))
             },
             Scene(name: "settings", size: window) { try root(.settings) },
+            Scene(name: "storage", size: window) { try root(.storage) },
+            Scene(name: "storage-full", size: CGSize(width: window.width, height: 1300)) { try root(.storage) },
             Scene(name: "settings-full", size: CGSize(width: window.width, height: 2000)) { try root(.settings) },
             Scene(name: "onboarding-welcome", size: window) { try root(.dashboard, onboarding: true) },
             Scene(name: "onboarding-usecase", size: window) {

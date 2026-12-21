@@ -92,6 +92,13 @@ public protocol DictationEngine: Sendable {
     /// `warmFormatter`) — sent when formatting turns off or the model is
     /// removed. Best-effort and a no-op when nothing is resident.
     func unloadFormatter() async
+
+    /// Drop the resident speech model and let go of its files, so its Core AI
+    /// cache can be deleted; the next `begin` loads it again, cold. The
+    /// sidecar engine stops its process (and with it the resident formatter)
+    /// and returns once it has exited. Any begin/end still waiting fails.
+    /// Best-effort and a no-op when nothing is loaded.
+    func unloadSpeechModel() async
 }
 
 public extension DictationEngine {
@@ -117,4 +124,7 @@ public extension DictationEngine {
 
     /// Unload is optional; engines that don't format have nothing resident.
     func unloadFormatter() async {}
+
+    /// Engines (and test fakes) that keep nothing resident have nothing to drop.
+    func unloadSpeechModel() async {}
 }

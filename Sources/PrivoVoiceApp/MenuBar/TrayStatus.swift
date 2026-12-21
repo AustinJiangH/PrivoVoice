@@ -64,6 +64,9 @@ struct TrayStatus: Equatable {
             return TrayStatus(label: "Shortcut off — needs Accessibility", tone: .attention)
         }
         if s.isRecoveringModel { return TrayStatus(label: "Reloading model…", tone: .working) }
+        // Idle while warming: the model is being prepared again after its
+        // cache was cleared (Storage page).
+        if s.isModelWarming { return TrayStatus(label: "Warming up…", tone: .working) }
         // A paused shortcut turns itself back on: waiting, not a problem.
         if !s.shortcutActive { return TrayStatus(label: "Shortcut paused", tone: .working) }
         return TrayStatus(label: "Ready", tone: .ready)

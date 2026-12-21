@@ -208,6 +208,48 @@ public actor HelperProcessDictationEngine: DictationEngine {
         send(.unloadFormatter)
     }
 
+    /// Stop the sidecar so nothing holds the speech model (or its Core AI
+    /// cache) any more: ask it to quit, give it a moment, then SIGTERM and
+    /// finally SIGKILL. Returns once the process has exited (or after the
+    /// last resort). Anything still waiting on it fails as cancelled; the
+    /// next request spawns a fresh sidecar that loads cold. Not a crash: the
+    /// session's crash counting never sees it.
+    public func unloadSpeechModel() async {
+        guard let proc = process else { return }
+        // Detach first so the dying process's frames/termination are ignored
+        // (same epoch rule as `killProcess`).
+        send(.quit)
+        processGeneration += 1
+        formatInFlight = false
+        sessionOpen = false
+        sessionLostToCrash = false
+        resumeBegin(.failure(HelperError.cancelled))
+        resumeEnd(.failure(HelperError.cancelled))
+        resumeFormat(.failure(HelperError.cancelled))
+        process = nil
+        stdin = nil
+        onPartial = nil
+        onModelLoading = nil
+        consumeTask = nil
+
+        // `.quit` is handled between requests; a sidecar busy in a long
+        // request gets SIGTERM, then SIGKILL.
+        if await waitForExit(proc, seconds: 3) { return }
+        proc.terminate()
+        if await waitForExit(proc, seconds: 2) { return }
+        kill(proc.processIdentifier, SIGKILL)
+        _ = await waitForExit(proc, seconds: 2)
+    }
+
+    private func waitForExit(_ proc: Process, seconds: Double) async -> Bool {
+        let deadline = Date().addingTimeInterval(seconds)
+        while proc.isRunning {
+            if Date() >= deadline { return false }
+            try? await Task.sleep(nanoseconds: 50_000_000)
+        }
+        return true
+    }
+
     /// The caller's task was cancelled (the session already fell back to the
     /// raw transcript): fail the waiting continuation, but do NOT kill the
     /// sidecar — it may be merely slow, and its late outcome frame is

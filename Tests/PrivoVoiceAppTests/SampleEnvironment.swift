@@ -30,6 +30,9 @@ enum SampleEnvironment {
     /// The model shown as "in use", and the models that look installed.
     static let selectedModelID = "cohere-transcribe-2.0"
     static let installedModelIDs = ["cohere-transcribe-2.0", "parakeet-tdt-0.6b-v2"]
+    /// The fake Core AI cache's bundle id and "running" macOS build.
+    static let sampleBundleID = "com.privovoice.app"
+    static let sampleOSBuild = "26C62"
 
     /// - Parameters:
     ///   - testCase: the calling test; the sample folder is removed when it ends.
@@ -77,9 +80,34 @@ enum SampleEnvironment {
             appState: appState, settings: settings, store: store,
             engine: StubDictationEngine(), telemetry: telemetry)
 
+        // A fake Core AI cache: this macOS build plus one older build.
+        let cacheRoot = root.appending(path: "coreai-cache", directoryHint: .isDirectory)
+        for (build, entries) in [(sampleOSBuild, 4), ("26B5040b", 2)] {
+            for entry in 0..<entries {
+                let dir = cacheRoot.appending(path: "\(build)/\(sampleBundleID)/entry\(entry)/variant",
+                                              directoryHint: .isDirectory)
+                try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+                try Data(count: 8192 * (entry + 1)).write(to: dir.appending(path: "model.bin"))
+            }
+        }
+        // App data for the Storage page in its own folder, so the sample
+        // models and cache aren't counted twice.
+        let support = root.appending(path: "Support", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: support, withIntermediateDirectories: true)
+        try Data(count: 48_000).write(to: support.appending(path: "dictations.json"))
+        try Data(count: 2_000).write(to: support.appending(path: "settings.json"))
+        let storageLocations = StorageLocations(
+            modelsDirectory: models,
+            formatterRoot: root.appending(path: "Formatters", directoryHint: .isDirectory),
+            coreAICacheRoot: cacheRoot,
+            bundleIdentifier: sampleBundleID,
+            currentOSBuild: sampleOSBuild,
+            supportDirectory: support)
+
         return AppEnvironment(
             settings: settings, store: store, downloader: downloader, appState: appState,
-            dictation: dictation, telemetry: telemetry, formatter: formatter, selection: selection)
+            dictation: dictation, telemetry: telemetry, formatter: formatter,
+            storageLocations: storageLocations, selection: selection)
     }
 
     /// Deterministic sample history: a few dictations a day for two weeks,

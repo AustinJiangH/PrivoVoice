@@ -75,6 +75,7 @@ actor MockEngine: DictationEngine {
     func begin(modelURL: URL, backend: ModelBackend, locale: Locale,
                format: AudioStreamFormat, onPartial: @escaping @Sendable (String) -> Void) async throws {
         beginCount += 1
+        events.append("begin")
         lastLocale = locale
         self.onPartial = onPartial
         if beginDelayNanos > 0 { try? await Task.sleep(nanoseconds: beginDelayNanos) }
@@ -87,6 +88,11 @@ actor MockEngine: DictationEngine {
         return finalText
     }
     func cancel() { cancelCount += 1 }
+    /// `unloadSpeechModel` calls, in order with begins (`events`).
+    private(set) var unloadCount = 0
+    private(set) var events: [String] = []
+    func unloadSpeechModel() async { unloadCount += 1; events.append("unload") }
+    func note(_ event: String) { events.append(event) }
     func emitPartial(_ t: String) { onPartial?(t) }
     struct Boom: Error {}
 }
@@ -522,4 +528,97 @@ final class MicFailureTests: XCTestCase {
         XCTAssertNil(DictationController.diagnose(
             heldSeconds: 5, minSeconds: 1, buffers: 40, peak: 0.002, endError: nil))
     }
+}
+
+// MARK: - Reload around a cache clear
+
+extension DictationControllerTests {
+    // Clearing the model cache: unload first, then the work, then the
+    // selected model is warmed again, with "Warming up" shown throughout.
+    @MainActor
+    func testReloadModelUnloadsRunsWorkThenRewarms() async throws {
+        let engine = MockEngine()
+        let box = CaptureBox()
+        let (controller, appState) = try makeController(engine: engine, makeCapture: box.factory())
+        controller.warmUpModel()
+        await waitUntil { await engine.endCount == 1 }
+        try? await Task.sleep(nanoseconds: 20_000_000)
+
+        await engine.setBeginDelay(50_000_000)
+        let reload = Task { @MainActor in
+            try await controller.reloadModel { [engine] in
+                // Runs off the main thread, between unload and re-warm.
+                let done = DispatchSemaphore(value: 0)
+                Task { await engine.note("work"); done.signal() }
+                done.wait()
+            }
+        }
+        await waitUntil { await engine.events.contains("work") }
+        XCTAssertTrue(appState.isModelWarming, "warming shows while the model is prepared again")
+        XCTAssertTrue(controller.isReloadingModel)
+        let done = try await reload.value
+        XCTAssertTrue(done)
+        let events = await engine.events
+        XCTAssertEqual(events, ["begin", "unload", "work", "begin"])
+        XCTAssertFalse(appState.isModelWarming)
+        XCTAssertFalse(controller.isReloadingModel)
+
+        // The re-warm marked the model warm again: no further warm-up.
+        controller.warmUpModel()
+        try? await Task.sleep(nanoseconds: 30_000_000)
+        let begins = await engine.beginCount
+        XCTAssertEqual(begins, 2)
+    }
+
+    // The work's error is reported, but the model is still warmed again.
+    @MainActor
+    func testReloadModelRethrowsWorkErrorAfterRewarming() async throws {
+        let engine = MockEngine()
+        let box = CaptureBox()
+        let (controller, appState) = try makeController(engine: engine, makeCapture: box.factory())
+        do {
+            try await controller.reloadModel { throw MockEngine.Boom() }
+            XCTFail("expected the work's error")
+        } catch is MockEngine.Boom {}
+        let events = await engine.events
+        XCTAssertEqual(events, ["unload", "begin"])
+        XCTAssertFalse(appState.isModelWarming)
+    }
+
+    // Never while dictating: the session holds the model.
+    @MainActor
+    func testReloadModelRefusedWhileDictating() async throws {
+        let engine = MockEngine()
+        let box = CaptureBox()
+        let (controller, _) = try makeController(engine: engine, makeCapture: box.factory())
+        controller.start()
+        let ran = try await controller.reloadModel { XCTFail("work must not run mid-dictation") }
+        XCTAssertFalse(ran)
+        let unloads = await engine.unloadCount
+        XCTAssertEqual(unloads, 0)
+        controller.cancel()
+    }
+
+    // No model installed: the work still runs, nothing is warmed.
+    @MainActor
+    func testReloadModelWithoutModelOnlyRunsWork() async throws {
+        let engine = MockEngine()
+        let box = CaptureBox()
+        let (controller, appState) = try makeController(
+            engine: engine, makeCapture: box.factory(), installed: false)
+        let flag = LockedFlag()
+        let ran = try await controller.reloadModel { flag.set() }
+        XCTAssertTrue(ran)
+        XCTAssertTrue(flag.value)
+        let begins = await engine.beginCount
+        XCTAssertEqual(begins, 0)
+        XCTAssertFalse(appState.isModelWarming)
+    }
+}
+
+final class LockedFlag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var flag = false
+    var value: Bool { lock.lock(); defer { lock.unlock() }; return flag }
+    func set() { lock.lock(); flag = true; lock.unlock() }
 }

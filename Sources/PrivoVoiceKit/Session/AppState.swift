@@ -93,8 +93,10 @@ public final class AppState {
     func setModelLoadFailure(_ f: ModelLoadFailure?) { modelLoadFailure = f }
     /// The phase label, except "Warming up model…" while a released
     /// utterance is really waiting on the model to load.
+    /// Idle with the model warming is a reload the user asked for (Storage →
+    /// Clear model cache).
     public var statusLabel: String {
-        isModelWarming && phase == .transcribing ? "Warming up model…" : phase.label
+        isModelWarming && (phase == .transcribing || phase == .idle) ? "Warming up model…" : phase.label
     }
     func setLevel(_ l: Float) { level = l }
     func setNotice(_ n: String?) { notice = n }

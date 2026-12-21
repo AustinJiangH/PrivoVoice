@@ -21,6 +21,8 @@ final class AppEnvironment {
     /// The transcript-formatter store. Always `FormatterStore.shared` in the
     /// app; injectable so offscreen snapshots never touch the real folder.
     let formatter: FormatterStore
+    /// Disk usage and the model-cache actions (Storage page).
+    let storage: StorageModel
     let route = Router()
 
     private init() {
@@ -48,6 +50,9 @@ final class AppEnvironment {
         self.dictation = DictationController(
             appState: appState, settings: settings, store: store, engine: engine,
             telemetry: telemetry)
+        self.storage = StorageModel(dictation: dictation) { [settings] in
+            StorageLocations.current(modelsDirectory: settings.modelsDirectory)
+        }
 
         // First-run landing: Models when nothing is installed yet, else the
         // Dashboard. Set once here so an explicit menu-bar jump isn't clobbered.
@@ -70,7 +75,8 @@ final class AppEnvironment {
     /// Spawns no sidecar, warms nothing, and doesn't touch the app's settings.
     init(settings: AppSettings, store: ModelStore, downloader: ModelDownloader,
          appState: AppState, dictation: DictationController, telemetry: Telemetry,
-         formatter: FormatterStore, selection: SidebarItem = .dashboard) {
+         formatter: FormatterStore, storageLocations: StorageLocations,
+         selection: SidebarItem = .dashboard) {
         self.settings = settings
         self.store = store
         self.downloader = downloader
@@ -78,6 +84,7 @@ final class AppEnvironment {
         self.dictation = dictation
         self.telemetry = telemetry
         self.formatter = formatter
+        self.storage = StorageModel(dictation: dictation) { storageLocations }
         route.selection = selection
     }
     #endif
