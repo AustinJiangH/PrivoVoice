@@ -46,6 +46,7 @@ struct ModelCard: View {
                     }
                     updateNote
                     failureNote
+                    loadFailureNote
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 actions
@@ -153,6 +154,31 @@ struct ModelCard: View {
                 .font(Typeface.caption)
                 .foregroundStyle(Tone.danger.ink)
                 .lineLimit(2)
+                .padding(.top, 2)
+        }
+    }
+
+    /// The model in use crashed the speech engine too often; the app stopped
+    /// reloading it until the user says so.
+    private var loadFailure: ModelLoadFailure? {
+        guard isSelected, let failure = env.appState.modelLoadFailure,
+              failure.modelID == spec.id else { return nil }
+        return failure
+    }
+
+    @ViewBuilder private var loadFailureNote: some View {
+        if let loadFailure {
+            Callout(message: loadFailure.message, tone: .danger,
+                    systemImage: "exclamationmark.octagon.fill",
+                    actionTitle: "Try again",
+                    action: { env.dictation.retryModelLoad() })
+                .padding(.top, 4)
+                .accessibilityLabel("Model failed to load. \(loadFailure.message)")
+        } else if isSelected, installState == .installed, env.appState.isRecoveringModel {
+            Label("The speech engine stopped — reloading the model…",
+                  systemImage: "arrow.clockwise")
+                .font(Typeface.caption)
+                .foregroundStyle(Theme.textMuted)
                 .padding(.top, 2)
         }
     }

@@ -13,13 +13,13 @@ struct TrayStatus: Equatable {
         case neutral
         /// Ready to dictate: green.
         case ready
-        /// Dictation can't work until the user acts (model missing, no
-        /// Accessibility): red.
+        /// Dictation can't work until the user acts (model missing, model
+        /// failed to load, no Accessibility): red.
         case attention
         /// Mic is live: green, like the HUD and the sidebar.
         case recording
         /// Busy or briefly waiting (transcribing, polishing, warming up,
-        /// shortcut paused): amber. It passes on its own.
+        /// reloading after a crash, shortcut paused): amber. It passes on its own.
         case working
     }
 
@@ -37,6 +37,11 @@ struct TrayStatus: Equatable {
         var shortcutActive: Bool
         var phase: DictationPhase
         var isModelWarming: Bool
+        /// The selected model kept crashing the engine; the app gave up on it
+        /// until the user tries again.
+        var modelFailed: Bool = false
+        /// The engine crashed and the model is being reloaded (bounded retries).
+        var isRecoveringModel: Bool = false
     }
 
     /// A running dictation wins (it can only run with a usable model); then
@@ -54,9 +59,11 @@ struct TrayStatus: Equatable {
         if !s.hasSelection { return TrayStatus(label: "No model selected", tone: .neutral) }
         if s.needsUpdate { return TrayStatus(label: "Needs an update", tone: .attention) }
         if !s.isInstalled { return TrayStatus(label: "Not installed", tone: .attention) }
+        if s.modelFailed { return TrayStatus(label: "Model failed to load", tone: .attention) }
         if !s.accessibilityGranted {
             return TrayStatus(label: "Shortcut off — needs Accessibility", tone: .attention)
         }
+        if s.isRecoveringModel { return TrayStatus(label: "Reloading model…", tone: .working) }
         // A paused shortcut turns itself back on: waiting, not a problem.
         if !s.shortcutActive { return TrayStatus(label: "Shortcut paused", tone: .working) }
         return TrayStatus(label: "Ready", tone: .ready)

@@ -22,6 +22,22 @@ public struct AudioStreamFormat: Sendable, Codable, Equatable {
     }
 }
 
+/// Failures any engine may report that the session reacts to specifically.
+public enum DictationEngineError: Error, Equatable, Sendable, CustomStringConvertible {
+    /// The process running the speech model died mid-request (e.g. the model
+    /// runtime aborted while loading). The session clears its warming /
+    /// transcribing state, counts the crash for the model in use, and either
+    /// retries the load after a short backoff or gives up and shows
+    /// "Model failed to load".
+    case crashed
+
+    public var description: String {
+        switch self {
+        case .crashed: return "The speech model process stopped unexpectedly."
+        }
+    }
+}
+
 public protocol DictationEngine: Sendable {
     /// Begin an utterance: load/prepare the model and start accepting audio.
     /// Partials are delivered via `onPartial`. Should return promptly — a slow

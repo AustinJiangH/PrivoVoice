@@ -58,6 +58,17 @@ final class ScreenSnapshotTests: XCTestCase {
                 AnyView(RootView().environment(try SampleEnvironment.make(
                     for: self, selection: .models, selectedModel: "parakeet-tdt-0.6b-v2")))
             },
+            // The model in use crashed the engine too often: the red callout
+            // with "Try again" on its card, at the top of "Downloaded".
+            Scene(name: "models-load-failed", size: window) {
+                let env = try SampleEnvironment.make(for: self, selection: .models)
+                let spec = ModelCatalog.spec(id: SampleEnvironment.selectedModelID)
+                env.appState.previewModelLoadFailure(ModelLoadFailure(
+                    modelID: SampleEnvironment.selectedModelID,
+                    message: "\(spec?.displayName ?? "The model") failed to load: the speech engine "
+                        + "stopped unexpectedly 3 times in a row. Try again, or choose another model."))
+                return AnyView(RootView().environment(env))
+            },
             Scene(name: "settings", size: window) { try root(.settings) },
             Scene(name: "settings-full", size: CGSize(width: window.width, height: 2000)) { try root(.settings) },
             Scene(name: "onboarding-welcome", size: window) { try root(.dashboard, onboarding: true) },

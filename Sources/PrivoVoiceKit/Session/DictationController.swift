@@ -56,6 +56,8 @@ public final class DictationController {
         let sampleRate: Double
         /// The model this session transcribes with (marked warm once it ends).
         var modelPath = ""
+        /// Catalog id of that model (for crash accounting).
+        var modelID = ""
         var run: Task<Void, Never>?
         /// Total mono samples forwarded this utterance; frames ÷ sampleRate is
         /// the transcribed audio length.
@@ -110,6 +112,27 @@ public final class DictationController {
     /// ~1 GB nothing wants.
     private var residencyTask: Task<Void, Never>?
 
+    // MARK: Crash recovery
+    //
+    // The engine process can die while loading a model (e.g. the model
+    // runtime aborts on this OS). The engine reports that as
+    // `DictationEngineError.crashed` from `begin`/`end`; each such crash for
+    // the same model counts here. After crash N (N ≤ `crashRetryDelays.count`)
+    // the model is reloaded in the background after `crashRetryDelays[N-1]`
+    // seconds; one more crash and the app gives up: `AppState.modelLoadFailure`
+    // is set, nothing respawns the engine for that model, and a press of the
+    // hotkey just reports the failure until `retryModelLoad()`.
+
+    /// Backoff before each automatic reload after a crash, in seconds. Its
+    /// count is the number of automatic retries. Injectable for tests.
+    var crashRetryDelays: [Double] = [1, 4]
+    /// Consecutive engine crashes with `crashModelPath` (reset by any
+    /// successful load or transcription with it).
+    private var crashCount = 0
+    private var crashModelPath: String?
+    /// The pending automatic reload (sleeping through its backoff).
+    private var retryTask: Task<Void, Never>?
+
     public init(
         appState: AppState, settings: AppSettings, store: ModelStore,
         engine: any DictationEngine,
@@ -147,6 +170,15 @@ public final class DictationController {
             return
         }
 
+        // The model crashed the engine too often: don't respawn it on every
+        // press — say so (the HUD flashes the notice) and stay idle, so the
+        // hotkey keeps working and "Try again" stays the way back.
+        if let failure = appState.modelLoadFailure, failure.modelID == spec.id {
+            appState.lastError = failure.message
+            appState.setNotice("Model failed to load")
+            return
+        }
+
         let capture = makeCapture()
         guard let inputFormat = capture.inputFormat() else {
             appState.lastError = "No microphone is configured."
@@ -166,6 +198,7 @@ public final class DictationController {
 
         let session = Session(capture: capture, sampleRate: format.sampleRate)
         session.modelPath = url.path
+        session.modelID = spec.id
         active = session
         let engine = self.engine
         let appState = self.appState
@@ -225,6 +258,9 @@ public final class DictationController {
                             Task { @MainActor in appState.setModelWarming(loading) }
                         })
                 } catch {
+                    // Not loading any more, whatever went wrong — never leave
+                    // the HUD saying "Warming up" for a dead engine.
+                    appState.setModelWarming(false)
                     return error
                 }
                 Self.log.notice("engine ready after \(Date().timeIntervalSince(t0), format: .fixed(precision: 2), privacy: .public) s")
@@ -254,8 +290,14 @@ public final class DictationController {
             if let error = await began.value {
                 Self.log.error("engine begin failed: \(String(describing: error), privacy: .public)")
                 session.failed = true
-                appState.lastError = "Could not start \(spec.displayName): \(error)"
-                appState.setNotice("Couldn't start")
+                appState.setModelWarming(false)
+                if Self.isCrash(error) {
+                    self.handleEngineCrash(spec: spec, modelPath: url.path, during: "begin")
+                    self.reportCrash(to: appState)
+                } else {
+                    appState.lastError = "Could not start \(spec.displayName): \(error)"
+                    appState.setNotice("Couldn't start")
+                }
                 return
             }
             for chunk in held { await Self.feed(chunk, to: engine, session: session) }
@@ -290,8 +332,17 @@ public final class DictationController {
             var ended: String?
             var endError: Error?
             do { ended = try await engine.end() } catch { endError = error }
-            if ended != nil { warmModelPath = session.modelPath }
             appState.setModelWarming(false)
+            if ended != nil, !session.failed {
+                warmModelPath = session.modelPath
+                markModelHealthy(session.modelPath)
+            }
+            // The engine died under this utterance: count it (and maybe
+            // schedule a reload) even if the session was cancelled meanwhile.
+            let crashed = endError.map(Self.isCrash) ?? false
+            if crashed, let spec = ModelCatalog.spec(id: session.modelID) {
+                handleEngineCrash(spec: spec, modelPath: session.modelPath, during: "transcription")
+            }
             let raw = (ended ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             // Optionally polish the final transcript through the formatter LLM.
             // Best-effort with a hard timeout: any failure delivers the raw
@@ -324,7 +375,9 @@ public final class DictationController {
                 """)
             // An empty result is normally a no-speech tap — but say so when the
             // mic or engine actually failed, instead of silently doing nothing.
-            if final.isEmpty, !session.failed,
+            if crashed {
+                reportCrash(to: appState)
+            } else if final.isEmpty, !session.failed,
                let problem = Self.diagnose(heldSeconds: held, minSeconds: silentMicMinSeconds,
                                            buffers: session.buffersReceived,
                                            peak: session.maxPeak, endError: endError) {
@@ -477,6 +530,12 @@ public final class DictationController {
     public func warmUpModel() {
         guard active == nil, !finalizing, warmTask == nil,
               let (spec, url) = resolveModel(), url.path != warmModelPath else { return }
+        if let failure = appState.modelLoadFailure {
+            // Gave up on this model: never respawn the engine for it on our
+            // own. Another model is selected now: that one gets a fresh start.
+            if failure.modelID == spec.id { return }
+            appState.setModelLoadFailure(nil)
+        }
         let engine = self.engine
         let locale = spec.transcriberLocale(forSetting: settings.localeIdentifier)
         let sampleRate = 16_000.0
@@ -490,10 +549,103 @@ public final class DictationController {
                 await engine.feed([Float](repeating: 0, count: Int(sampleRate / 2)))
                 _ = try await engine.end()
                 warmModelPath = url.path
+                markModelHealthy(url.path)
             } catch {
-                // Best-effort: the first real dictation cold-loads as before.
+                if Self.isCrash(error) {
+                    handleEngineCrash(spec: spec, modelPath: url.path, during: "warm-up")
+                } else {
+                    // Best-effort: the first real dictation cold-loads as before.
+                    appState.setRecoveringModel(false)
+                }
             }
         }
+    }
+
+    /// "Try again" after "Model failed to load": forget the crash history and
+    /// load the selected model again in the background.
+    public func retryModelLoad() {
+        retryTask?.cancel(); retryTask = nil
+        crashCount = 0
+        crashModelPath = nil
+        if appState.modelLoadFailure != nil {
+            appState.lastError = nil
+            appState.setNotice(nil)
+        }
+        appState.setModelLoadFailure(nil)
+        appState.setRecoveringModel(true)
+        warmUpModel()
+        if warmTask == nil { appState.setRecoveringModel(false) }
+    }
+
+    /// The model loaded / transcribed fine: its crash streak is over.
+    private func markModelHealthy(_ modelPath: String) {
+        if crashModelPath == modelPath {
+            crashCount = 0
+            crashModelPath = nil
+        }
+        retryTask?.cancel(); retryTask = nil
+        appState.setRecoveringModel(false)
+    }
+
+    /// The engine process died with `spec` loaded or loading. The engine
+    /// respawns lazily on the next request, cold — so drop the warm mark, then
+    /// either schedule a bounded, backed-off reload or give up and surface
+    /// `modelLoadFailure`. Logs carry the model id and counts only, never text.
+    private func handleEngineCrash(spec: ModelSpec, modelPath: String, during stage: String) {
+        if warmModelPath == modelPath { warmModelPath = nil }
+        if crashModelPath != modelPath {
+            crashModelPath = modelPath
+            crashCount = 0
+        }
+        crashCount += 1
+        let attempt = crashCount
+        let retries = crashRetryDelays.count
+        retryTask?.cancel(); retryTask = nil
+
+        guard attempt <= retries else {
+            Self.log.fault("""
+                speech engine crashed during \(stage, privacy: .public) with model                 \(spec.id, privacy: .public) — \(attempt, privacy: .public) crashes in a row,                 giving up until the user tries again
+                """)
+            appState.setRecoveringModel(false)
+            appState.setModelLoadFailure(ModelLoadFailure(
+                modelID: spec.id,
+                message: "\(spec.displayName) failed to load: the speech engine stopped "
+                    + "unexpectedly \(attempt) times in a row. Try again, or choose another model."))
+            return
+        }
+
+        let delay = crashRetryDelays[attempt - 1]
+        Self.log.error("""
+            speech engine crashed during \(stage, privacy: .public) with model             \(spec.id, privacy: .public) (crash \(attempt, privacy: .public) of             \(retries + 1, privacy: .public)); reloading in \(delay, privacy: .public) s
+            """)
+        appState.setRecoveringModel(true)
+        retryTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(max(0, delay) * 1_000_000_000))
+            guard !Task.isCancelled, let self else { return }
+            self.retryTask = nil
+            self.warmUpModel()
+            // Nothing to reload (selection changed, model removed) and no
+            // session will report back: the recovery is over.
+            if self.warmTask == nil, self.active == nil, !self.finalizing {
+                self.appState.setRecoveringModel(false)
+            }
+        }
+    }
+
+    /// The user-facing message for an utterance the engine crash ended.
+    private func reportCrash(to appState: AppState) {
+        if let failure = appState.modelLoadFailure {
+            appState.lastError = failure.message
+            appState.setNotice("Model failed to load")
+        } else {
+            appState.lastError = "The speech model stopped unexpectedly. PrivoVoice is "
+                + "reloading it — try again in a moment."
+            appState.setNotice("Model crashed")
+        }
+    }
+
+    nonisolated static func isCrash(_ error: Error) -> Bool {
+        (error as? DictationEngineError) == .crashed
     }
 
     // MARK: Helpers

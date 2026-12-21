@@ -1,5 +1,6 @@
 // The system-tray menu: Dashboard, Settings, the model in use with its live
-// status (opens the Models page), and Quit.
+// status (opens the Models page), and Quit — plus "Try Loading the Model
+// Again" while the model in use has failed to load.
 
 import SwiftUI
 import AppKit
@@ -35,6 +36,15 @@ struct MenuBarContent: View {
             Text(selectedSpec?.displayName ?? "Speech model")
             Text(status.label)
         }
+        // Only after the model crashed the engine too often: the way back,
+        // without opening the window.
+        if modelFailed {
+            Button {
+                env.dictation.retryModelLoad()
+            } label: {
+                Label("Try Loading the Model Again", systemImage: "arrow.clockwise")
+            }
+        }
 
         Divider()
 
@@ -54,6 +64,12 @@ struct MenuBarContent: View {
         env.settings.selectedModelID.flatMap(ModelCatalog.spec(id:))
     }
 
+    /// The selected model is the one that failed to load.
+    private var modelFailed: Bool {
+        guard let failure = env.appState.modelLoadFailure else { return false }
+        return failure.modelID == env.settings.selectedModelID
+    }
+
     private var status: TrayStatus {
         TrayStatus.make(.init(
             hasSelection: selectedSpec != nil,
@@ -62,6 +78,8 @@ struct MenuBarContent: View {
             accessibilityGranted: env.appState.pasteAuthorized,
             shortcutActive: env.appState.hotkeyActive,
             phase: env.appState.phase,
-            isModelWarming: env.appState.isModelWarming))
+            isModelWarming: env.appState.isModelWarming,
+            modelFailed: modelFailed,
+            isRecoveringModel: env.appState.isRecoveringModel))
     }
 }
